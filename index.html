@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScheduleFlow - 3-Tier Enterprise Portal (Admin, Manager, Worker)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#0b1320',
+                        cardBg: '#132036',
+                        cardBorder: '#1e3354',
+                        accentCyan: '#00d2ff',
+                        accentBlue: '#3a7bd5',
+                        accentAmber: '#f59e0b',
+                        accentGreen: '#10b981',
+                        accentRed: '#ef4444',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b1320; }
+        ::-webkit-scrollbar-thumb { background: #1e3354; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00d2ff; }
+        .glass-panel { background: rgba(19, 32, 54, 0.85); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-darkBg text-slate-100 min-h-screen font-sans antialiased flex flex-col">
+
+    <!-- Top Navigation Bar & Global Role Switcher -->
+    <header class="border-b border-cardBorder bg-cardBg/90 sticky top-0 z-50 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+        <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-accentBlue to-accentCyan flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-xl text-white">
+                SF
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-cyan-200 to-accentCyan bg-clip-text text-transparent">ScheduleFlow</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 font-medium">Enterprise RBAC</span>
+                </div>
+                <p class="text-xs text-slate-400">Natural-Language & Voice Workforce Scheduling</p>
+            </div>
+        </div>
+
+        <!-- 5-Portal Navigation Switcher -->
+        <div class="flex items-center bg-darkBg/80 p-1.5 rounded-xl border border-cardBorder shadow-inner flex-wrap gap-1">
+            <button id="btnRoleAdmin" onclick="switchRole('admin')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-gradient-to-r from-accentBlue to-accentCyan text-white shadow-md">
+                <span>👑</span> Admin Portal
+            </button>
+            <button id="btnRoleMgr1" onclick="switchRole('mgr1')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+                <span>👔</span> Manager 1 (Alpha Cloud)
+            </button>
+            <button id="btnRoleMgr2" onclick="switchRole('mgr2')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+                <span>👔</span> Manager 2 (Beta Edge)
+            </button>
+            <button id="btnRoleMgr3" onclick="switchRole('mgr3')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+                <span>👔</span> Manager 3 (Gamma Hybrid)
+            </button>
+            <button id="btnRoleWorker" onclick="switchRole('worker')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+                <span>👷</span> Worker Portal
+            </button>
+        </div>
+
+        <!-- Persona Sub-Selector & Notification Bell -->
+        <div class="flex items-center gap-3">
+            <!-- Worker Picker (Only visible when Worker Role is active) -->
+            <div id="workerPickerWrapper" class="hidden flex items-center gap-2 bg-cardBg px-3 py-1.5 rounded-lg border border-cardBorder">
+                <span class="text-xs text-slate-400">Active Worker:</span>
+                <select id="selectWorker" onchange="changeActiveWorker(this.value)" class="bg-darkBg text-xs text-emerald-300 font-semibold rounded px-2 py-1 border border-cardBorder focus:outline-none">
+                    <!-- Populated dynamically -->
+                </select>
+            </div>
+
+            <!-- Notification Drawer Toggle -->
+            <button onclick="toggleNotificationDrawer()" class="relative p-2 rounded-lg bg-cardBg hover:bg-cardBorder border border-cardBorder text-slate-300 hover:text-cyan-400 transition" title="View Message Logs">
+                <span>💬</span>
+                <span id="unreadBadge" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">3</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- ========================================================================= -->
+        <!-- 1. ADMIN PORTAL -->
+        <!-- ========================================================================= -->
+        <section id="adminView" class="space-y-6">
+            <!-- Admin Top Stats -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-cardBg border border-cardBorder p-4 rounded-xl shadow-lg">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Operational Teams</p>
+                            <h3 class="text-2xl font-bold text-white mt-1">3 Teams</h3>
+                        </div>
+                        <span class="p-2.5 rounded-lg bg-cyan-950 text-accentCyan border border-cyan-800 text-lg">🏢</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">Alpha (Cloud), Beta (Edge), Gamma (Hybrid)</p>
+                </div>
+
+                <div class="bg-cardBg border border-cardBorder p-4 rounded-xl shadow-lg">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Active Staff</p>
+                            <h3 class="text-2xl font-bold text-emerald-400 mt-1">15 Total</h3>
+                        </div>
+                        <span class="p-2.5 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800 text-lg">👥</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">3 Managers + 12 Field Engineers</p>
+                </div>
+
+                <div class="bg-cardBg border border-cardBorder p-4 rounded-xl shadow-lg">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Avg Trust & Reliability</p>
+                            <h3 class="text-2xl font-bold text-cyan-300 mt-1">94.8%</h3>
+                        </div>
+                        <span class="p-2.5 rounded-lg bg-blue-950 text-blue-400 border border-blue-800 text-lg">📈</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">Aggregated from Node Trust Scores</p>
+                </div>
+
+                <div class="bg-cardBg border border-cardBorder p-4 rounded-xl shadow-lg">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Manager Leaves Pending</p>
+                            <h3 id="adminPendingLeavesCount" class="text-2xl font-bold text-accentAmber mt-1">1 Request</h3>
+                        </div>
+                        <span class="p-2.5 rounded-lg bg-amber-950 text-amber-400 border border-amber-800 text-lg">📋</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">Requires Admin Approval</p>
+                </div>
+            </div>
+
+            <!-- Admin Action Section: Manager Leave Approvals -->
+            <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-cardBorder">
+                    <div>
+                        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                            <span>📋</span> Manager Leave Requests (Admin Approval Desk)
+                        </h2>
+                        <p class="text-xs text-slate-400">Review and authorize Sick, Paid, and Unpaid leave applications from the 3 Department Managers.</p>
+                    </div>
+                    <span class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono">Automated SMS Trigger Active</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="text-xs uppercase bg-darkBg/60 text-slate-400 border-b border-cardBorder">
+                            <tr>
+                                <th class="p-3">Manager Name</th>
+                                <th class="p-3">Department Team</th>
+                                <th class="p-3">Leave Category</th>
+                                <th class="p-3">Duration Window</th>
+                                <th class="p-3">Reason / Memo</th>
+                                <th class="p-3">Status</th>
+                                <th class="p-3 text-right">Admin Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminManagerLeaveTableBody" class="divide-y divide-cardBorder">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3 Teams & Performance Tracking Matrix -->
+            <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-cardBorder">
+                    <div>
+                        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                            <span>📊</span> All 3 Teams: Manager & Worker Performance Tracking
+                        </h2>
+                        <p class="text-xs text-slate-400">Cross-department monitoring of managers, workers, compute nodes, and trust scores.</p>
+                    </div>
+                </div>
+
+                <!-- 3 Teams Cards Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5" id="adminTeamsGrid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ========================================================================= -->
+        <!-- 2. MANAGER PORTAL -->
+        <!-- ========================================================================= -->
+        <section id="managerView" class="hidden space-y-6">
+            <!-- Active Manager Banner -->
+            <div class="bg-gradient-to-r from-cardBg via-cardBg to-blue-950/60 border border-cardBorder rounded-xl p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="h-14 w-14 rounded-2xl bg-cyan-950 border border-cyan-700 text-cyan-300 flex items-center justify-center font-bold text-2xl shadow-inner">
+                        👔
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="mgrBannerName" class="text-xl font-bold text-white">Sarah Jenkins</h2>
+                            <span id="mgrBannerTeamBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-cyan-900/80 text-cyan-300 border border-cyan-700">Team Alpha (Cloud Ops)</span>
+                        </div>
+                        <p id="mgrBannerContact" class="text-xs text-slate-400 mt-1">Direct Line: +1 (555) 234-8901 | Reports to Operations Admin</p>
+                    </div>
+                </div>
+
+                <!-- Manager Own Availability Toggle & Leave Request Button -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-darkBg/90 px-3 py-1.5 rounded-lg border border-cardBorder text-xs flex items-center gap-2">
+                        <span class="text-slate-400">My Status:</span>
+                        <select id="mgrOwnAvailabilitySelect" onchange="updateManagerAvailability(this.value)" class="bg-cardBg text-emerald-400 font-bold rounded px-2 py-1 border border-cardBorder">
+                            <option value="Available">Available (On-Duty)</option>
+                            <option value="On-Call">On-Call Duty</option>
+                            <option value="Unavailable">Off-Duty / Unavailable</option>
+                        </select>
+                    </div>
+                    <button onclick="openManagerLeaveModal()" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-xs font-bold rounded-lg shadow-md flex items-center gap-1.5 transition">
+                        <span>📝</span> Request Manager Leave
+                    </button>
+                </div>
+            </div>
+
+            <!-- Manager's Submitted Leave Requests Status -->
+            <div class="bg-cardBg border border-cardBorder rounded-xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>📬</span> My Leave Applications (Submitted to Admin)
+                    </h3>
+                    <span class="text-xs text-slate-400">Approval alerts will be delivered via SMS</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-darkBg/60 text-slate-400 uppercase">
+                            <tr>
+                                <th class="p-2.5">Category</th>
+                                <th class="p-2.5">Dates</th>
+                                <th class="p-2.5">Reason</th>
+                                <th class="p-2.5">Status</th>
+                                <th class="p-2.5">SMS Confirmation Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mgrOwnLeaveTableBody" class="divide-y divide-cardBorder">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Two-Column Grid: Worker Leave Approvals & Team Member Availability -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                <!-- Left: Worker Leave Requests (Manager Approval Queue) -->
+                <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-cardBorder">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <span>📥</span> Team Worker Leave Requests
+                            </h3>
+                            <p class="text-xs text-slate-400">Review sick, paid, or unpaid leave applications submitted by your team members.</p>
+                        </div>
+                        <span id="mgrPendingWorkerCount" class="text-xs px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-800 font-bold">1 Pending</span>
+                    </div>
+
+                    <div id="mgrWorkerLeaveList" class="space-y-3">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Right: Team Member Real-Time Availability & Performance -->
+                <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-cardBorder">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <span>👥</span> Team Member Availability & Performance
+                            </h3>
+                            <p class="text-xs text-slate-400">Real-time shift eligibility and trust scores for this team.</p>
+                        </div>
+                        <span class="text-xs text-emerald-400 font-mono">Live Roster</span>
+                    </div>
+
+                    <div id="mgrWorkerRosterList" class="space-y-3">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Natural Language ScheduleFlow Solver Dispatch (For this Team) -->
+            <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <span>⚡</span> ScheduleFlow AI Shift Planner (OR-Tools CP-SAT)
+                    </h3>
+                    <span class="text-xs text-cyan-400 bg-cyan-950 px-2.5 py-1 rounded-full border border-cyan-800">Zero-Hallucination Engine</span>
+                </div>
+                <div class="flex gap-2">
+                    <input id="mgrSchedulePrompt" type="text" placeholder="e.g. 'We need 2 qualified workers on evening shift, cap all workers at 35 hours this week'" class="flex-1 bg-darkBg border border-cardBorder rounded-lg px-4 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+                    <button onclick="runSolverSimulation()" class="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm rounded-lg shadow-md transition flex items-center gap-2">
+                        <span>🚀</span> Run Solver
+                    </button>
+                </div>
+                <div id="solverOutput" class="hidden text-xs p-3 rounded-lg bg-darkBg/80 border border-cyan-900/60 font-mono text-cyan-200">
+                    <!-- Solver output shown here -->
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ========================================================================= -->
+        <!-- 3. WORKER PORTAL -->
+        <!-- ========================================================================= -->
+        <section id="workerView" class="hidden space-y-6">
+            <!-- Worker Header Banner -->
+            <div class="bg-gradient-to-r from-cardBg via-cardBg to-emerald-950/60 border border-cardBorder rounded-xl p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="h-14 w-14 rounded-2xl bg-emerald-950 border border-emerald-700 text-emerald-300 flex items-center justify-center font-bold text-2xl shadow-inner">
+                        👷
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="workerBannerName" class="text-xl font-bold text-white">Alex Morgan</h2>
+                            <span id="workerBannerTeamBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-900/80 text-emerald-300 border border-emerald-700">Team Alpha</span>
+                            <span id="workerBannerTrustBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-900/80 text-blue-300 border border-blue-700">Trust: 0.95</span>
+                        </div>
+                        <p id="workerBannerManager" class="text-xs text-slate-400 mt-1">Assigned Manager: Sarah Jenkins | Node ID: NODE_01 (Cloud)</p>
+                    </div>
+                </div>
+
+                <!-- Quick Availability Toggle -->
+                <div class="bg-darkBg/90 px-4 py-2 rounded-lg border border-cardBorder text-xs flex items-center gap-3">
+                    <span class="text-slate-400">My General Availability:</span>
+                    <select id="workerAvailabilitySelect" onchange="updateWorkerAvailability(this.value)" class="bg-cardBg text-emerald-300 font-bold rounded px-2.5 py-1 border border-cardBorder">
+                        <option value="Available">Available (Full Shifts)</option>
+                        <option value="Partial">Morning Only</option>
+                        <option value="Unavailable">Unavailable</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Two-Column Grid: Leave Application Form & Weekly Availability Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                <!-- Apply for Leave (Sick, Paid, Unpaid) -->
+                <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-4">
+                    <div class="pb-3 border-b border-cardBorder">
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <span>📝</span> Submit Leave Request
+                        </h3>
+                        <p class="text-xs text-slate-400">Submit Sick, Paid, or Unpaid leave directly to your team manager. You will receive an automated SMS confirmation.</p>
+                    </div>
+
+                    <form id="workerLeaveForm" onsubmit="submitWorkerLeave(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Leave Category</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="border border-cardBorder bg-darkBg/80 p-2.5 rounded-lg flex flex-col items-center cursor-pointer hover:border-cyan-500 transition">
+                                    <input type="radio" name="leaveType" value="Sick Leave" checked class="text-cyan-500 focus:ring-0">
+                                    <span class="text-xs font-bold text-white mt-1">🤒 Sick</span>
+                                    <span class="text-[10px] text-slate-400">Emergency / Health</span>
+                                </label>
+                                <label class="border border-cardBorder bg-darkBg/80 p-2.5 rounded-lg flex flex-col items-center cursor-pointer hover:border-cyan-500 transition">
+                                    <input type="radio" name="leaveType" value="Paid Leave" class="text-cyan-500 focus:ring-0">
+                                    <span class="text-xs font-bold text-white mt-1">🏖️ Paid</span>
+                                    <span class="text-[10px] text-slate-400">Vacation / PTO</span>
+                                </label>
+                                <label class="border border-cardBorder bg-darkBg/80 p-2.5 rounded-lg flex flex-col items-center cursor-pointer hover:border-cyan-500 transition">
+                                    <input type="radio" name="leaveType" value="Unpaid Leave" class="text-cyan-500 focus:ring-0">
+                                    <span class="text-xs font-bold text-white mt-1">📄 Unpaid</span>
+                                    <span class="text-[10px] text-slate-400">Personal Time-off</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1">From Date</label>
+                                <input type="date" id="workerLeaveStart" required class="w-full bg-darkBg border border-cardBorder rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1">To Date</label>
+                                <input type="date" id="workerLeaveEnd" required class="w-full bg-darkBg border border-cardBorder rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Reason / Notes</label>
+                            <textarea id="workerLeaveReason" rows="2" placeholder="Brief explanation for your manager..." required class="w-full bg-darkBg border border-cardBorder rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-lg shadow-md transition flex items-center justify-center gap-2">
+                            <span>📤</span> Submit Leave to Manager
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Column: My Past Leave Applications & Status -->
+                <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-4">
+                    <div class="pb-3 border-b border-cardBorder flex items-center justify-between">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <span>📑</span> My Leave History & Approvals
+                            </h3>
+                            <p class="text-xs text-slate-400">Track manager decisions and SMS notifications.</p>
+                        </div>
+                    </div>
+
+                    <div id="workerLeaveHistoryList" class="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Worker SMS Notifications Stream -->
+            <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-cardBorder">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>📱</span> Worker SMS & Automated Alert Inbox
+                    </h3>
+                    <span class="text-xs text-slate-400">Direct notifications from Manager & Dispatch Engine</span>
+                </div>
+                <div id="workerSMSStream" class="space-y-2">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Slide-over / Modal for Manager Leave Request -->
+    <div id="modalManagerLeave" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-cardBg border border-cardBorder rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b border-cardBorder pb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <span>📝</span> Apply for Manager Leave (To Admin)
+                </h3>
+                <button onclick="closeManagerLeaveModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+
+            <form onsubmit="submitManagerLeave(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Leave Type</label>
+                    <select id="mgrModalLeaveType" class="w-full bg-darkBg border border-cardBorder rounded-lg p-2.5 text-xs text-white">
+                        <option value="Paid Leave">Paid Vacation / PTO</option>
+                        <option value="Sick Leave">Sick Leave</option>
+                        <option value="Unpaid Leave">Unpaid Leave</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Start Date</label>
+                        <input type="date" id="mgrModalLeaveStart" required class="w-full bg-darkBg border border-cardBorder rounded-lg p-2 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">End Date</label>
+                        <input type="date" id="mgrModalLeaveEnd" required class="w-full bg-darkBg border border-cardBorder rounded-lg p-2 text-xs text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Reason</label>
+                    <textarea id="mgrModalLeaveReason" rows="2" placeholder="Note for the Admin..." required class="w-full bg-darkBg border border-cardBorder rounded-lg p-2 text-xs text-white"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeManagerLeaveModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold shadow-md">Submit to Admin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Drawer -->
+    <div id="notificationDrawer" class="hidden fixed bottom-4 right-4 z-50 w-96 max-w-[90vw] bg-cardBg border border-cardBorder rounded-2xl shadow-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-cardBorder pb-2">
+            <h4 class="text-sm font-bold text-white flex items-center gap-1.5">
+                <span>💬</span> Live Outbound Message Logs
+            </h4>
+            <button onclick="toggleNotificationDrawer()" class="text-slate-400 hover:text-white">&times;</button>
+        </div>
+        <div id="globalNotificationList" class="space-y-2 max-h-72 overflow-y-auto text-xs pr-1">
+            <!-- Messages added here -->
+        </div>
+    </div>
+
+    <!-- Application State & Interactive Logic -->
+    <script>
+        // Initial Dataset & State
+        const state = {
+            currentRole: 'admin',
+            activeManagerId: 'mgr1',
+            activeWorkerId: 'w1',
+
+            // 3 Managers and their assigned teams
+            managers: [
+                {
+                    id: 'mgr1',
+                    name: 'Sarah Jenkins',
+                    teamId: 'team1',
+                    teamName: 'Team Alpha (Cloud Ops)',
+                    phone: '+1 (555) 234-8901',
+                    availability: 'Available',
+                    performance: { completionRate: '98.2%', fillRate: '100%', slaScore: '9.8/10' },
+                    workers: ['w1', 'w2', 'w3', 'w4']
+                },
+                {
+                    id: 'mgr2',
+                    name: 'David Chen',
+                    teamId: 'team2',
+                    teamName: 'Team Beta (Edge Systems)',
+                    phone: '+1 (555) 345-6789',
+                    availability: 'Available',
+                    performance: { completionRate: '95.4%', fillRate: '96%', slaScore: '9.4/10' },
+                    workers: ['w5', 'w6', 'w7', 'w8']
+                },
+                {
+                    id: 'mgr3',
+                    name: 'Elena Rostova',
+                    teamId: 'team3',
+                    teamName: 'Team Gamma (Hybrid & Security)',
+                    phone: '+1 (555) 456-7890',
+                    availability: 'On-Call',
+                    performance: { completionRate: '96.8%', fillRate: '98%', slaScore: '9.6/10' },
+                    workers: ['w9', 'w10', 'w11', 'w12']
+                }
+            ],
+
+            // 12 Field Workers (4 per team)
+            workers: [
+                // Team Alpha
+                { id: 'w1', name: 'Alex Morgan', teamId: 'team1', mgrId: 'mgr1', role: 'Senior Cloud Engineer', trust: 0.95, mips: 17744, availability: 'Available', phone: '+1 (555) 101-0001' },
+                { id: 'w2', name: 'Maya Lin', teamId: 'team1', mgrId: 'mgr1', role: 'DevOps Specialist', trust: 0.89, mips: 15548, availability: 'Available', phone: '+1 (555) 101-0002' },
+                { id: 'w3', name: 'Jordan Hayes', teamId: 'team1', mgrId: 'mgr1', role: 'Backend Reliability', trust: 0.92, mips: 14132, availability: 'Available', phone: '+1 (555) 101-0003' },
+                { id: 'w4', name: 'Chloe Bennett', teamId: 'team1', mgrId: 'mgr1', role: 'Cloud Architect', trust: 0.96, mips: 18006, availability: 'On Leave', phone: '+1 (555) 101-0004' },
+                // Team Beta
+                { id: 'w5', name: 'Liam Davies', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Hardware Tech', trust: 0.88, mips: 12255, availability: 'Available', phone: '+1 (555) 202-0005' },
+                { id: 'w6', name: 'Sofia Rodriguez', teamId: 'team2', mgrId: 'mgr2', role: 'Field Operations', trust: 0.85, mips: 11559, availability: 'Available', phone: '+1 (555) 202-0006' },
+                { id: 'w7', name: 'Marcus Bell', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Computing Lead', trust: 0.91, mips: 14894, availability: 'Available', phone: '+1 (555) 202-0007' },
+                { id: 'w8', name: 'Zoe Adams', teamId: 'team2', mgrId: 'mgr2', role: 'Sensor Integration', trust: 0.84, mips: 10122, availability: 'Available', phone: '+1 (555) 202-0008' },
+                // Team Gamma
+                { id: 'w9', name: 'Daniel Kim', teamId: 'team3', mgrId: 'mgr3', role: 'Security Compliance', trust: 0.94, mips: 17097, availability: 'Available', phone: '+1 (555) 303-0009' },
+                { id: 'w10', name: 'Priya Patel', teamId: 'team3', mgrId: 'mgr3', role: 'Hybrid Infrastructure', trust: 0.93, mips: 16500, availability: 'Available', phone: '+1 (555) 303-0010' },
+                { id: 'w11', name: 'Lucas Scott', teamId: 'team3', mgrId: 'mgr3', role: 'Network Auditor', trust: 0.87, mips: 13543, availability: 'Available', phone: '+1 (555) 303-0011' },
+                { id: 'w12', name: 'Grace Hopper Jr', teamId: 'team3', mgrId: 'mgr3', role: 'Automation Analyst', trust: 0.97, mips: 19232, availability: 'Available', phone: '+1 (555) 303-0012' }
+            ],
+
+            // Manager Leave Requests (Reviewed by Admin)
+            managerLeaves: [
+                { id: 'ml_1', mgrId: 'mgr1', type: 'Paid Leave', start: '2026-12-05', end: '2026-12-08', reason: 'Annual winter vacation with family', status: 'Pending', notified: false },
+                { id: 'ml_2', mgrId: 'mgr2', type: 'Sick Leave', start: '2026-11-20', end: '2026-11-22', reason: 'Flu symptoms', status: 'Approved', notified: true }
+            ],
+
+            // Worker Leave Requests (Reviewed by Respective Manager)
+            workerLeaves: [
+                { id: 'wl_1', workerId: 'w1', mgrId: 'mgr1', type: 'Paid Leave', start: '2026-12-10', end: '2026-12-14', reason: 'Personal travel', status: 'Pending', notified: false },
+                { id: 'wl_2', workerId: 'w4', mgrId: 'mgr1', type: 'Sick Leave', start: '2026-11-26', end: '2026-11-29', reason: 'Medical appointment', status: 'Approved', notified: true },
+                { id: 'wl_3', workerId: 'w6', mgrId: 'mgr2', type: 'Unpaid Leave', start: '2026-12-01', end: '2026-12-03', reason: 'Family event', status: 'Pending', notified: false },
+                { id: 'wl_4', workerId: 'w9', mgrId: 'mgr3', type: 'Paid Leave', start: '2026-12-18', end: '2026-12-22', reason: 'Year-end holiday', status: 'Pending', notified: false }
+            ],
+
+            // Message / SMS Log History
+            messages: [
+                { id: 'm1', to: 'Chloe Bennett (+1 555-101-0004)', text: 'SMS Alert: Your Sick Leave request for Nov 26 - Nov 29 has been APPROVED by Manager Sarah Jenkins.', time: '10:14 AM' },
+                { id: 'm2', to: 'David Chen (+1 555-345-6789)', text: 'SMS Alert: Your Sick Leave request for Nov 20 - Nov 22 has been APPROVED by Operations Admin.', time: 'Yesterday' }
+            ]
+        };
+
+        // Initialize UI
+        document.addEventListener('DOMContentLoaded', () => {
+            populateWorkerPicker();
+            renderAll();
+            // Set default date bounds
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('workerLeaveStart').value = today;
+            document.getElementById('workerLeaveEnd').value = today;
+            document.getElementById('mgrModalLeaveStart').value = today;
+            document.getElementById('mgrModalLeaveEnd').value = today;
+        });
+
+        // Switch Roles
+        function switchRole(role) {
+            state.currentRole = role;
+
+            if (role === 'mgr1' || role === 'mgr2' || role === 'mgr3') {
+                state.activeManagerId = role;
+            }
+
+            // Update Tab Highlights
+            const buttons = {
+                admin: document.getElementById('btnRoleAdmin'),
+                mgr1: document.getElementById('btnRoleMgr1'),
+                mgr2: document.getElementById('btnRoleMgr2'),
+                mgr3: document.getElementById('btnRoleMgr3'),
+                worker: document.getElementById('btnRoleWorker')
+            };
+
+            Object.keys(buttons).forEach(key => {
+                if (buttons[key]) {
+                    buttons[key].className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
+                }
+            });
+
+            if (buttons[role]) {
+                const activeTheme = role === 'admin' ? 'bg-gradient-to-r from-blue-600 to-cyan-500' :
+                                    (role === 'mgr1' ? 'bg-gradient-to-r from-blue-600 to-cyan-400' :
+                                    (role === 'mgr2' ? 'bg-gradient-to-r from-emerald-600 to-teal-400' :
+                                    (role === 'mgr3' ? 'bg-gradient-to-r from-amber-600 to-purple-500' : 'bg-gradient-to-r from-teal-600 to-emerald-500')));
+                buttons[role].className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${activeTheme} text-white shadow-md`;
+            }
+
+            const isManagerRole = role === 'mgr1' || role === 'mgr2' || role === 'mgr3';
+
+            // Show/Hide Sections
+            document.getElementById('adminView').classList.toggle('hidden', role !== 'admin');
+            document.getElementById('managerView').classList.toggle('hidden', !isManagerRole);
+            document.getElementById('workerView').classList.toggle('hidden', role !== 'worker');
+
+            // Toggle persona pickers
+            document.getElementById('workerPickerWrapper').classList.toggle('hidden', role !== 'worker');
+
+            renderAll();
+        }
+
+        function changeActiveManager(mgrId) {
+            state.activeManagerId = mgrId;
+            renderAll();
+        }
+
+        function changeActiveWorker(workerId) {
+            state.activeWorkerId = workerId;
+            renderAll();
+        }
+
+        function populateWorkerPicker() {
+            const select = document.getElementById('selectWorker');
+            select.innerHTML = '';
+            state.workers.forEach(w => {
+                const opt = document.createElement('option');
+                opt.value = w.id;
+                opt.textContent = `${w.name} (${w.teamId.toUpperCase()})`;
+                select.appendChild(opt);
+            });
+        }
+
+        // Render Orchestrator
+        function renderAll() {
+            renderAdminPortal();
+            renderManagerPortal();
+            renderWorkerPortal();
+            renderNotifications();
+        }
+
+        // -------------------------------------------------------------
+        // 1. ADMIN PORTAL RENDERING & LOGIC
+        // -------------------------------------------------------------
+        function renderAdminPortal() {
+            // Manager Leave Table
+            const tbody = document.getElementById('adminManagerLeaveTableBody');
+            tbody.innerHTML = '';
+
+            const pending = state.managerLeaves.filter(l => l.status === 'Pending').length;
+            document.getElementById('adminPendingLeavesCount').textContent = `${pending} Pending`;
+
+            state.managerLeaves.forEach(l => {
+                const mgr = state.managers.find(m => m.id === l.mgrId);
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-darkBg/30 transition';
+
+                const statusColor = l.status === 'Approved' ? 'bg-emerald-950 text-emerald-300 border-emerald-800' :
+                                    (l.status === 'Rejected' ? 'bg-red-950 text-red-300 border-red-800' : 'bg-amber-950 text-amber-300 border-amber-800');
+
+                tr.innerHTML = `
+                    <td class="p-3 font-bold text-white flex items-center gap-2">
+                        <span>👔</span> ${mgr.name}
+                    </td>
+                    <td class="p-3 text-cyan-300 font-medium">${mgr.teamName}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-0.5 rounded text-xs font-semibold ${l.type === 'Sick Leave' ? 'bg-rose-950 text-rose-300' : 'bg-blue-950 text-blue-300'}">${l.type}</span>
+                    </td>
+                    <td class="p-3 text-slate-300 font-mono text-xs">${l.start} to ${l.end}</td>
+                    <td class="p-3 text-slate-400 text-xs">${l.reason}</td>
+                    <td class="p-3">
+                        <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold ${statusColor}">${l.status}</span>
+                    </td>
+                    <td class="p-3 text-right">
+                        ${l.status === 'Pending' ? `
+                            <div class="flex items-center justify-end gap-1.5">
+                                <button onclick="adminReviewManagerLeave('${l.id}', 'Approved')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition">Approve</button>
+                                <button onclick="adminReviewManagerLeave('${l.id}', 'Rejected')" class="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-xs font-bold transition">Reject</button>
+                            </div>
+                        ` : `<span class="text-xs text-slate-500">Resolved</span>`}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 3 Teams Grid
+            const teamsContainer = document.getElementById('adminTeamsGrid');
+            teamsContainer.innerHTML = '';
+
+            state.managers.forEach(mgr => {
+                const teamWorkers = state.workers.filter(w => w.teamId === mgr.teamId);
+                const card = document.createElement('div');
+                card.className = 'bg-darkBg/60 border border-cardBorder rounded-xl p-4 space-y-3';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between pb-2 border-b border-cardBorder">
+                        <div>
+                            <h4 class="font-bold text-white text-base">${mgr.teamName}</h4>
+                            <p class="text-xs text-cyan-400 font-medium">Lead: ${mgr.name} (${mgr.availability})</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-blue-950 text-blue-300 text-xs font-mono">SLA: ${mgr.performance.slaScore}</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs py-1">
+                        <div class="bg-cardBg p-2 rounded border border-cardBorder">
+                            <span class="text-slate-400 block text-[10px]">Fill Rate</span>
+                            <span class="font-bold text-emerald-400 text-sm">${mgr.performance.fillRate}</span>
+                        </div>
+                        <div class="bg-cardBg p-2 rounded border border-cardBorder">
+                            <span class="text-slate-400 block text-[10px]">Completion</span>
+                            <span class="font-bold text-cyan-300 text-sm">${mgr.performance.completionRate}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Team Members (${teamWorkers.length})</p>
+                        <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            ${teamWorkers.map(w => `
+                                <div class="flex items-center justify-between p-2 rounded bg-cardBg/80 border border-cardBorder/60 text-xs">
+                                    <div>
+                                        <p class="font-semibold text-slate-200">${w.name}</p>
+                                        <p class="text-[10px] text-slate-400">${w.role}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded ${w.availability === 'Available' ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'} font-bold">${w.availability}</span>
+                                        <p class="text-[10px] text-cyan-400 font-mono mt-0.5">Trust: ${w.trust}</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                teamsContainer.appendChild(card);
+            });
+        }
+
+        // Admin Action: Approve / Reject Manager Leave
+        function adminReviewManagerLeave(leaveId, decision) {
+            const leave = state.managerLeaves.find(l => l.id === leaveId);
+            if (!leave) return;
+
+            leave.status = decision;
+            const mgr = state.managers.find(m => m.id === leave.mgrId);
+
+            // Send Automated SMS Notification to Manager
+            const msg = `SMS Alert to Manager ${mgr.name} (${mgr.phone}): Your ${leave.type} (${leave.start} to ${leave.end}) has been ${decision.toUpperCase()} by Operations Admin.`;
+            addMessage(mgr.name + ` (${mgr.phone})`, msg);
+
+            renderAll();
+        }
+
+        // -------------------------------------------------------------
+        // 2. MANAGER PORTAL RENDERING & LOGIC
+        // -------------------------------------------------------------
+        function renderManagerPortal() {
+            const currentMgr = state.managers.find(m => m.id === state.activeManagerId);
+            if (!currentMgr) return;
+
+            // Specialized Department Themes & Context
+            const deptMeta = {
+                mgr1: {
+                    icon: '☁️',
+                    themeGradient: 'from-blue-950/80 via-cardBg to-cyan-950/70',
+                    borderCol: 'border-cyan-700/60',
+                    badgeCol: 'bg-cyan-900/80 text-cyan-300 border-cyan-700',
+                    deptFocus: 'Cloud Infrastructure & Core Compute (Nodes 1 & 4)',
+                    specMetric: 'MIPS Pool: 65,430 | VM Utilization: 68.4%',
+                    defaultPrompt: 'Schedule 2 senior cloud engineers on Friday evening shift, cap all at 35h'
+                },
+                mgr2: {
+                    icon: '📡',
+                    themeGradient: 'from-emerald-950/80 via-cardBg to-teal-950/70',
+                    borderCol: 'border-emerald-700/60',
+                    badgeCol: 'bg-emerald-900/80 text-emerald-300 border-emerald-700',
+                    deptFocus: 'Edge Systems & Field IoT Sensors (Nodes 2 & 3)',
+                    specMetric: 'Field Queue: 4.2ms | IoT Battery Health: 99.4%',
+                    defaultPrompt: 'Assign 3 edge specialists for hardware deployment and field maintenance'
+                },
+                mgr3: {
+                    icon: '🛡️',
+                    themeGradient: 'from-purple-950/80 via-cardBg to-amber-950/70',
+                    borderCol: 'border-purple-700/60',
+                    badgeCol: 'bg-purple-900/80 text-purple-300 border-purple-700',
+                    deptFocus: 'Hybrid Security, Audit & Compliance (Node 5)',
+                    specMetric: 'Security Audit: 100% | Trust Benchmark: 0.965',
+                    defaultPrompt: 'Ensure 1 certified security officer is on duty 24/7 across hybrid nodes'
+                }
+            }[currentMgr.id];
+
+            // Update Banner
+            document.getElementById('mgrBannerName').textContent = currentMgr.name;
+            document.getElementById('mgrBannerTeamBadge').textContent = currentMgr.teamName;
+            document.getElementById('mgrBannerTeamBadge').className = `text-xs font-semibold px-2.5 py-0.5 rounded-full border ${deptMeta.badgeCol}`;
+            document.getElementById('mgrBannerContact').innerHTML = `<span class="text-white font-medium">${deptMeta.deptFocus}</span> • Direct Phone: ${currentMgr.phone} • <span class="text-slate-300">${deptMeta.specMetric}</span>`;
+            document.getElementById('mgrOwnAvailabilitySelect').value = currentMgr.availability;
+            document.getElementById('mgrSchedulePrompt').placeholder = deptMeta.defaultPrompt;
+
+            // Manager's own leave requests
+            const ownLeaveBody = document.getElementById('mgrOwnLeaveTableBody');
+            ownLeaveBody.innerHTML = '';
+            const ownLeaves = state.managerLeaves.filter(l => l.mgrId === currentMgr.id);
+
+            if (ownLeaves.length === 0) {
+                ownLeaveBody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-slate-500">No active leave requests filed.</td></tr>';
+            } else {
+                ownLeaves.forEach(l => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-darkBg/30';
+                    const badgeClass = l.status === 'Approved' ? 'text-emerald-400' : (l.status === 'Rejected' ? 'text-red-400' : 'text-amber-400 font-semibold');
+                    tr.innerHTML = `
+                        <td class="p-2.5 font-bold text-white">${l.type}</td>
+                        <td class="p-2.5 text-slate-300 font-mono">${l.start} to ${l.end}</td>
+                        <td class="p-2.5 text-slate-400">${l.reason}</td>
+                        <td class="p-2.5 ${badgeClass}">${l.status}</td>
+                        <td class="p-2.5 text-slate-400">
+                            ${l.status === 'Approved' ? '✅ SMS Alert Dispatched to Phone' : (l.status === 'Rejected' ? '❌ Rejection SMS Dispatched' : '⏳ Awaiting Admin Approval')}
+                        </td>
+                    `;
+                    ownLeaveBody.appendChild(tr);
+                });
+            }
+
+            // Team Worker Leave Requests
+            const workerLeaveContainer = document.getElementById('mgrWorkerLeaveList');
+            workerLeaveContainer.innerHTML = '';
+
+            const teamLeaves = state.workerLeaves.filter(l => l.mgrId === currentMgr.id);
+            const pendingTeamLeaves = teamLeaves.filter(l => l.status === 'Pending');
+            document.getElementById('mgrPendingWorkerCount').textContent = `${pendingTeamLeaves.length} Pending`;
+
+            if (teamLeaves.length === 0) {
+                workerLeaveContainer.innerHTML = '<p class="text-xs text-slate-500 p-3 text-center">No leave requests from this team.</p>';
+            } else {
+                teamLeaves.forEach(l => {
+                    const worker = state.workers.find(w => w.id === l.workerId);
+                    const card = document.createElement('div');
+                    card.className = 'p-3 rounded-lg bg-darkBg/60 border border-cardBorder space-y-2';
+
+                    const statusPill = l.status === 'Approved' ? 'bg-emerald-950 text-emerald-300 border-emerald-800' :
+                                       (l.status === 'Rejected' ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-amber-950 text-amber-300 border-amber-800');
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h4 class="font-bold text-white text-xs">${worker.name}</h4>
+                                <span class="text-[10px] text-cyan-400 font-medium">${worker.role}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${statusPill}">${l.status}</span>
+                        </div>
+
+                        <div class="text-[11px] text-slate-300 bg-cardBg/60 p-2 rounded">
+                            <span class="font-semibold text-amber-300">${l.type}</span>: ${l.start} to ${l.end}
+                            <p class="text-slate-400 text-[10px] mt-0.5 italic">"${l.reason}"</p>
+                        </div>
+
+                        ${l.status === 'Pending' ? `
+                            <div class="flex items-center justify-end gap-2 pt-1">
+                                <button onclick="managerReviewWorkerLeave('${l.id}', 'Approved')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition flex items-center gap-1">
+                                    <span>✓</span> Accept Leave
+                                </button>
+                                <button onclick="managerReviewWorkerLeave('${l.id}', 'Rejected')" class="px-3 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-xs font-bold transition flex items-center gap-1">
+                                    <span>✗</span> Decline
+                                </button>
+                            </div>
+                        ` : `
+                            <p class="text-[10px] text-slate-500 text-right">Decision sent to ${worker.phone}</p>
+                        `}
+                    `;
+                    workerLeaveContainer.appendChild(card);
+                });
+            }
+
+            // Team Worker Roster & Availability
+            const rosterContainer = document.getElementById('mgrWorkerRosterList');
+            rosterContainer.innerHTML = '';
+            const myWorkers = state.workers.filter(w => w.mgrId === currentMgr.id);
+
+            myWorkers.forEach(w => {
+                const item = document.createElement('div');
+                item.className = 'p-3 rounded-lg bg-darkBg/60 border border-cardBorder flex items-center justify-between';
+
+                item.innerHTML = `
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-bold text-white text-xs">${w.name}</h4>
+                            <span class="text-[10px] px-1.5 py-0.2 rounded font-bold ${w.availability === 'Available' ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">${w.availability}</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-0.5">${w.role} | Phone: ${w.phone}</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-mono font-bold text-cyan-300">Trust: ${w.trust}</span>
+                        <p class="text-[10px] text-slate-500 font-mono">${w.mips} MIPS</p>
+                    </div>
+                `;
+                rosterContainer.appendChild(item);
+            });
+        }
+
+        // Manager Action: Update Own Availability
+        function updateManagerAvailability(val) {
+            const mgr = state.managers.find(m => m.id === state.activeManagerId);
+            if (mgr) {
+                mgr.availability = val;
+                addMessage('Operations Admin', `System Note: Manager ${mgr.name} changed status to ${val}.`);
+                renderAll();
+            }
+        }
+
+        // Manager Action: Approve / Reject Worker Leave
+        function managerReviewWorkerLeave(leaveId, decision) {
+            const leave = state.workerLeaves.find(l => l.id === leaveId);
+            if (!leave) return;
+
+            leave.status = decision;
+            const worker = state.workers.find(w => w.id === leave.workerId);
+            const mgr = state.managers.find(m => m.id === leave.mgrId);
+
+            if (decision === 'Approved') {
+                worker.availability = 'On Leave';
+            } else {
+                worker.availability = 'Available';
+            }
+
+            // Automated SMS Alert to Worker
+            const msg = `SMS Alert to Worker ${worker.name} (${worker.phone}): Your ${leave.type} request for ${leave.start} to ${leave.end} has been ${decision.toUpperCase()} by Manager ${mgr.name}.`;
+            addMessage(worker.name + ` (${worker.phone})`, msg);
+
+            renderAll();
+        }
+
+        // Manager Modal handlers
+        function openManagerLeaveModal() {
+            document.getElementById('modalManagerLeave').classList.remove('hidden');
+        }
+        function closeManagerLeaveModal() {
+            document.getElementById('modalManagerLeave').classList.add('hidden');
+        }
+        function submitManagerLeave(e) {
+            e.preventDefault();
+            const mgr = state.managers.find(m => m.id === state.activeManagerId);
+            const newLeave = {
+                id: 'ml_' + Date.now(),
+                mgrId: mgr.id,
+                type: document.getElementById('mgrModalLeaveType').value,
+                start: document.getElementById('mgrModalLeaveStart').value,
+                end: document.getElementById('mgrModalLeaveEnd').value,
+                reason: document.getElementById('mgrModalLeaveReason').value,
+                status: 'Pending',
+                notified: false
+            };
+            state.managerLeaves.push(newLeave);
+
+            addMessage('Operations Admin', `New Leave Request from Manager ${mgr.name} (${newLeave.type}: ${newLeave.start} to ${newLeave.end}) awaiting Admin Review.`);
+
+            closeManagerLeaveModal();
+            renderAll();
+        }
+
+        // Simulation for CP-SAT Solver
+        function runSolverSimulation() {
+            const prompt = document.getElementById('mgrSchedulePrompt').value;
+            const output = document.getElementById('solverOutput');
+            output.classList.remove('hidden');
+            output.innerHTML = `
+                <div class="flex items-center gap-2 text-cyan-400">
+                    <span class="animate-spin">🔄</span>
+                    <span>Compiling AST & executing Google OR-Tools CP-SAT Solver...</span>
+                </div>
+            `;
+
+            setTimeout(() => {
+                output.innerHTML = `
+                    <div class="space-y-1">
+                        <p class="text-emerald-400 font-bold">✓ Solver Status: OPTIMAL (0 Hard Violations)</p>
+                        <p class="text-slate-300">Prompt: "${prompt || 'Default team shift requirement'}"</p>
+                        <p class="text-cyan-300">Coverage: 100% | Assigned Staff: 4 Workers | Solve Runtime: 14.2ms</p>
+                        <p class="text-slate-400">SMS Outbound Dispatch triggered to assigned workers.</p>
+                    </div>
+                `;
+            }, 800);
+        }
+
+        // -------------------------------------------------------------
+        // 3. WORKER PORTAL RENDERING & LOGIC
+        // -------------------------------------------------------------
+        function renderWorkerPortal() {
+            const currentWorker = state.workers.find(w => w.id === state.activeWorkerId);
+            if (!currentWorker) return;
+
+            const myMgr = state.managers.find(m => m.id === currentWorker.mgrId);
+
+            // Banner
+            document.getElementById('workerBannerName').textContent = currentWorker.name;
+            document.getElementById('workerBannerTeamBadge').textContent = myMgr.teamName;
+            document.getElementById('workerBannerTrustBadge').textContent = `Trust Score: ${currentWorker.trust}`;
+            document.getElementById('workerBannerManager').textContent = `Assigned Manager: ${myMgr.name} | Phone: ${currentWorker.phone} | Capacity: ${currentWorker.mips} MIPS`;
+            document.getElementById('workerAvailabilitySelect').value = currentWorker.availability;
+
+            // Worker Leave History
+            const historyContainer = document.getElementById('workerLeaveHistoryList');
+            historyContainer.innerHTML = '';
+            const myLeaves = state.workerLeaves.filter(l => l.workerId === currentWorker.id);
+
+            if (myLeaves.length === 0) {
+                historyContainer.innerHTML = '<p class="text-xs text-slate-500 p-4 text-center">No leave applications submitted yet.</p>';
+            } else {
+                myLeaves.forEach(l => {
+                    const item = document.createElement('div');
+                    item.className = 'p-3 rounded-lg bg-darkBg/60 border border-cardBorder space-y-1.5';
+                    const statusClass = l.status === 'Approved' ? 'text-emerald-400' : (l.status === 'Rejected' ? 'text-red-400' : 'text-amber-400');
+                    item.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs text-white">${l.type}</span>
+                            <span class="text-xs font-bold ${statusClass}">● ${l.status}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 font-mono">${l.start} to ${l.end}</p>
+                        <p class="text-[10px] text-slate-400 italic">"${l.reason}"</p>
+                        <div class="pt-1 text-[10px] text-slate-500 border-t border-cardBorder/40 flex items-center justify-between">
+                            <span>Manager: ${myMgr.name}</span>
+                            <span>${l.status === 'Pending' ? 'SMS will arrive upon decision' : 'SMS Notification Delivered'}</span>
+                        </div>
+                    `;
+                    historyContainer.appendChild(item);
+                });
+            }
+
+            // Worker SMS Stream
+            const smsContainer = document.getElementById('workerSMSStream');
+            smsContainer.innerHTML = '';
+            const workerPhoneStr = currentWorker.phone;
+            const relevantMsgs = state.messages.filter(m => m.to.includes(currentWorker.name) || m.to.includes(workerPhoneStr));
+
+            if (relevantMsgs.length === 0) {
+                smsContainer.innerHTML = '<p class="text-xs text-slate-500 p-3 text-center">No SMS notifications received yet.</p>';
+            } else {
+                relevantMsgs.forEach(m => {
+                    const row = document.createElement('div');
+                    row.className = 'p-2.5 rounded bg-darkBg/80 border border-cardBorder text-xs flex items-start gap-2.5';
+                    row.innerHTML = `
+                        <span class="text-cyan-400 mt-0.5">💬</span>
+                        <div class="flex-1">
+                            <p class="text-slate-200">${m.text}</p>
+                            <span class="text-[10px] text-slate-500">${m.time}</span>
+                        </div>
+                    `;
+                    smsContainer.appendChild(row);
+                });
+            }
+        }
+
+        // Worker Action: Update Availability
+        function updateWorkerAvailability(val) {
+            const worker = state.workers.find(w => w.id === state.activeWorkerId);
+            if (worker) {
+                worker.availability = val;
+                const mgr = state.managers.find(m => m.id === worker.mgrId);
+                addMessage(mgr.name, `Worker Status Update: ${worker.name} changed availability to '${val}'.`);
+                renderAll();
+            }
+        }
+
+        // Worker Action: Submit Leave Form
+        function submitWorkerLeave(e) {
+            e.preventDefault();
+            const worker = state.workers.find(w => w.id === state.activeWorkerId);
+            const selectedType = document.querySelector('input[name="leaveType"]:checked').value;
+            const startDate = document.getElementById('workerLeaveStart').value;
+            const endDate = document.getElementById('workerLeaveEnd').value;
+            const reason = document.getElementById('workerLeaveReason').value;
+
+            const newLeave = {
+                id: 'wl_' + Date.now(),
+                workerId: worker.id,
+                mgrId: worker.mgrId,
+                type: selectedType,
+                start: startDate,
+                end: endDate,
+                reason: reason,
+                status: 'Pending',
+                notified: false
+            };
+
+            state.workerLeaves.push(newLeave);
+
+            const mgr = state.managers.find(m => m.id === worker.mgrId);
+            addMessage(mgr.name, `New Leave Request: ${worker.name} submitted ${selectedType} (${startDate} to ${endDate}). Awaiting Manager Approval.`);
+
+            // Reset form reason
+            document.getElementById('workerLeaveReason').value = '';
+            renderAll();
+            alert(`Leave request submitted to Manager ${mgr.name}. You will be notified via SMS upon review.`);
+        }
+
+        // -------------------------------------------------------------
+        // MESSAGE & NOTIFICATION DRAWER
+        // -------------------------------------------------------------
+        function addMessage(to, text) {
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            state.messages.unshift({ id: 'm_' + Date.now(), to: to, text: text, time: now });
+            renderNotifications();
+        }
+
+        function renderNotifications() {
+            const container = document.getElementById('globalNotificationList');
+            container.innerHTML = '';
+            document.getElementById('unreadBadge').textContent = state.messages.length;
+
+            state.messages.slice(0, 10).forEach(m => {
+                const item = document.createElement('div');
+                item.className = 'p-2 rounded bg-darkBg border border-cardBorder text-[11px]';
+                item.innerHTML = `
+                    <div class="flex justify-between text-slate-400 text-[10px] mb-1">
+                        <span class="font-bold text-cyan-300">To: ${m.to}</span>
+                        <span>${m.time}</span>
+                    </div>
+                    <p class="text-slate-200">${m.text}</p>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function toggleNotificationDrawer() {
+            const drawer = document.getElementById('notificationDrawer');
+            drawer.classList.toggle('hidden');
+        }
+    </script>
+</body>
+</html>
