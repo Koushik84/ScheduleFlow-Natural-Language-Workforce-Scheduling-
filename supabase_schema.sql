@@ -106,6 +106,14 @@ ALTER TABLE worker_leaves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE message_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dataset_sync_audit ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Allow full demo access managers" ON managers;
+DROP POLICY IF EXISTS "Allow full demo access workers" ON workers;
+DROP POLICY IF EXISTS "Allow full demo access workflow_tasks" ON workflow_tasks;
+DROP POLICY IF EXISTS "Allow full demo access manager_leaves" ON manager_leaves;
+DROP POLICY IF EXISTS "Allow full demo access worker_leaves" ON worker_leaves;
+DROP POLICY IF EXISTS "Allow full demo access message_logs" ON message_logs;
+DROP POLICY IF EXISTS "Allow full demo access dataset_sync_audit" ON dataset_sync_audit;
+
 CREATE POLICY "Allow full demo access managers" ON managers FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow full demo access workers" ON workers FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow full demo access workflow_tasks" ON workflow_tasks FOR ALL USING (true) WITH CHECK (true);
@@ -113,3 +121,8 @@ CREATE POLICY "Allow full demo access manager_leaves" ON manager_leaves FOR ALL 
 CREATE POLICY "Allow full demo access worker_leaves" ON worker_leaves FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow full demo access message_logs" ON message_logs FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow full demo access dataset_sync_audit" ON dataset_sync_audit FOR ALL USING (true) WITH CHECK (true);
+
+-- Grant table privileges for Supabase REST API (anon, authenticated, service_role)
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
