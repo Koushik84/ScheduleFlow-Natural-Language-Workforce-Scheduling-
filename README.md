@@ -323,3 +323,10 @@ python -m http.server 8080
 3. **Milestone 3**: Minimal Unsatisfiable Core (MUC) analyzer and natural language conflict generator.
 4. **Milestone 4**: Interactive schedule grid, visual diff editor, and voice agent integration (WebRTC + VAD + TTS).
 5. **Milestone 5**: Evaluation benchmarks (fairness score, hard violation rate, solve latency).
+
+---
+
+## 11. Contributors
+
+* **Koushik Raj Singh** (`koushik.singh@ue-germany.de`)
+* **vishwanarayanaswamy** (`vishwa.narayanswamy@ue-germany.de`)
