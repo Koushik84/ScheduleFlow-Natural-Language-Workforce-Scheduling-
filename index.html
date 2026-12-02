@@ -2150,9 +2150,10 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
 
         // Supabase REST API Integration
         const DEFAULT_SUPABASE_URL = 'https://tshkisxwleejszjrhrsj.supabase.co';
+        const DEFAULT_SUPABASE_KEY = 'sb_publishable_nrn99DhCnZ9uJc-Wg4nwdA_2Xxq9BAW';
         function getSupabaseConfig() {
             const url = (localStorage.getItem('sf_supabase_url') || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
-            const key = (localStorage.getItem('sf_supabase_key') || '').trim();
+            const key = (localStorage.getItem('sf_supabase_key') || DEFAULT_SUPABASE_KEY).trim();
             return (url && key) ? { url, key } : null;
         }
 
@@ -2342,7 +2343,7 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
 
         function openSupabaseModal() {
             document.getElementById('supabaseUrlInput').value = localStorage.getItem('sf_supabase_url') || DEFAULT_SUPABASE_URL;
-            document.getElementById('supabaseKeyInput').value = localStorage.getItem('sf_supabase_key') || '';
+            document.getElementById('supabaseKeyInput').value = localStorage.getItem('sf_supabase_key') || DEFAULT_SUPABASE_KEY;
             document.getElementById('supabaseSyncMsg').classList.add('hidden');
             document.getElementById('modalSupabase').classList.remove('hidden');
         }
