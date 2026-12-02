@@ -328,5 +328,5 @@ python -m http.server 8080
 
 ## 11. Contributors
 
-* **Koushik Raj Singh** (`koushik.singh@ue-germany.de`)
-* **vishwanarayanaswamy** (`vishwa.narayanswamy@ue-germany.de`)
+* **Koushik Raj Singh** ([@Koushik84](https://github.com/Koushik84) · `koushik.singh@ue-germany.de`)
+* **Vishwa Narayanaswamy** (`vishwa.narayanswamy@ue-germany.de`)
