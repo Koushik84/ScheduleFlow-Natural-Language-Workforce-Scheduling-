@@ -36,9 +36,10 @@ flowchart TD
     end
 
     %% Data & State
-    subgraph Data ["4. Data & Persistence Layer"]
+    subgraph Data ["4. Data, Write-Behind Buffer & Persistence"]
         Dataset[("Dynamic Workflow & Roster Data<br/>(Employees, Shifts, Nodes)")]
-        DB[("PostgreSQL / SQLite Storage<br/>(Runs, Schedules, Snapshots)")]
+        WriteBuffer["Write-Behind Coalescing Buffer<br/>(Batch Flush 2.5s + Exponential Backoff<br/>+ Atomic increment_metric RPC)"]
+        DB[("Supabase Free PostgreSQL<br/>(Tables, system_metrics, Audit)")]
     end
 
     %% Outbound Worker Dispatch
@@ -79,7 +80,8 @@ flowchart TD
     ConflictEngine -->|"Verbal Conflict Explanation"| Voice_Out
 
     UI_Grid -->|"Manual Tweak / Re-solve"| Compiler
-    ORTools --> DB
+    ORTools --> WriteBuffer
+    WriteBuffer -->|"Batch Upsert + Atomic Delta RPC"| DB
 ```
 
 ---

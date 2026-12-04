@@ -160,7 +160,8 @@ flowchart TD
 
     subgraph Persistence ["Layer 4: Data & Persistence Layer"]
         DatasetStore[("Dynamic Workflow Scheduling Dataset<br/>& Employee Roster Profiles")]
-        DB[("Supabase (Free Cloud PostgreSQL)<br/>Live Worker/Leave/Audit Sync + LocalStorage")]
+        WriteBuffer["Write-Behind Coalescing Buffer<br/>• Merges duplicate row edits<br/>• 2.5s Batch Flush + Backoff (429)<br/>• Atomic increment_metric() RPC"]
+        DB[("Supabase (Free Cloud PostgreSQL)<br/>Live Tables + system_metrics + Audit")]
     end
 
     subgraph Dispatch ["Layer 5: Worker Outbound Dispatch & Notification Engine"]
@@ -196,7 +197,8 @@ flowchart TD
     ConflictAnalyzer -->|"Verbal Conflict Explanation & Relaxation Advice"| TTS
 
     ScheduleGrid -->|"Manual Override / Re-solve"| ToolDispatcher
-    CPSATSolver --> DB
+    CPSATSolver --> WriteBuffer
+    WriteBuffer -->|"Batch Upsert + Atomic RPC"| DB
 ```
 
 ---
