@@ -208,25 +208,13 @@ flowchart TD
         A3["Manager Leave Approvals (Sick / Paid / Unpaid)"]
     end
 
-    subgraph Manager_1 ["👔 Manager 1 UI: Sarah Jenkins (Team Alpha - Cloud)"]
-        M1_View["Cloud Ops & VM Node Roster (Nodes 1 & 4)"]
-        M1_Action["Team Alpha Worker Leave Approvals (Alex, Maya, Jordan, Chloe)"]
-        M1_Leave["Own Leave to Admin (Paid/Sick/Unpaid) & Availability"]
-        M1_Solve["Cloud Shift Planner (CP-SAT)"]
-    end
-
-    subgraph Manager_2 ["👔 Manager 2 UI: David Chen (Team Beta - Edge)"]
-        M2_View["Edge IoT & Field Roster (Nodes 2 & 3)"]
-        M2_Action["Team Beta Worker Leave Approvals (Liam, Sofia, Marcus, Zoe)"]
-        M2_Leave["Own Leave to Admin (Paid/Sick/Unpaid) & Availability"]
-        M2_Solve["Edge Field Shift Planner (CP-SAT)"]
-    end
-
-    subgraph Manager_3 ["👔 Manager 3 UI: Elena Rostova (Team Gamma - Hybrid)"]
-        M3_View["Security & Compliance Roster (Node 5)"]
-        M3_Action["Team Gamma Worker Leave Approvals (Daniel, Priya, Lucas, Grace Jr)"]
-        M3_Leave["Own Leave to Admin (Paid/Sick/Unpaid) & Availability"]
-        M3_Solve["Security Coverage Shift Planner (CP-SAT)"]
+    subgraph Manager_Portal ["👔 2. Unified Manager Portal (Username & Password Auth)"]
+        M_Auth["🔐 Login Gate (sarah.alpha | david.beta | elena.gamma)"]
+        M_View["Isolated Team Roster & Live Availability (Nodes 1-5)"]
+        M_Action["Worker Leave Approvals + Add/Remove Staff (Synced to Supabase)"]
+        M_Leave["Own Leave to Admin (Paid/Sick/Unpaid) & Status"]
+        M_Solve["Team AI Shift Planner (OR-Tools CP-SAT)"]
+        M_Auth --> M_View
     end
 
     subgraph Worker_Portal ["👷 3. Worker Portal (Field Engineers & Staff)"]
@@ -236,13 +224,13 @@ flowchart TD
     end
 
     %% Workflows
-    W2 -->|"1. Submit Worker Leave"| M1_Action
-    M1_Action -->|"2. Decision (Accept/Reject)"| M_SMS["Automated SMS to Worker Phone"]
+    W2 -->|"1. Submit Worker Leave"| M_Action
+    M_Action -->|"2. Decision (Accept/Reject)"| M_SMS["Automated SMS to Worker Phone"]
     M_SMS --> W3
 
-    M1_Leave -->|"3. Submit Manager Leave"| A3
+    M_Leave -->|"3. Submit Manager Leave"| A3
     A3 -->|"4. Decision (Approve/Reject)"| A_SMS["Automated SMS to Manager Phone"]
-    A_SMS --> M1_Leave
+    A_SMS --> M_Leave
 ```
 
 ### Role Capabilities Matrix:

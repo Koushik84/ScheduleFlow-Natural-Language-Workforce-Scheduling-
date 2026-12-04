@@ -15,10 +15,8 @@ flowchart TD
     subgraph T1 ["TIER 1: 3-TIER RBAC & MULTIMODAL INGRESS LAYER"]
         direction TB
         Admin_UI["👑 Admin Portal<br/>(Cross-Team Oversight, Manager Leave Desk)"]
-        subgraph Managers ["👔 3 Dedicated Manager Portals"]
-            M1_UI["Manager 1: Sarah<br/>Team Alpha (Cloud Ops)"]
-            M2_UI["Manager 2: David<br/>Team Beta (Edge IoT)"]
-            M3_UI["Manager 3: Elena<br/>Team Gamma (Hybrid Security)"]
+        subgraph Managers ["👔 Unified Manager Portal (Username & Password Auth)"]
+            MgrLogin["🔐 Login Gate<br/>sarah.alpha -> Team Alpha (Cloud)<br/>david.beta -> Team Beta (Edge)<br/>elena.gamma -> Team Gamma (Hybrid)"]
         end
         Worker_UI["👷 Worker Portal<br/>(Availability Calendar, Leave Forms, Shift Timetable)"]
         Voice_Ingress["🎤 Voice Subsystem<br/>(WebRTC, Silero VAD, Streaming STT/TTS)"]
