@@ -884,8 +884,9 @@
             document.getElementById('workerLeaveEnd').value = today;
             document.getElementById('mgrModalLeaveStart').value = today;
             document.getElementById('mgrModalLeaveEnd').value = today;
-            // Auto-pull from Supabase if configured
+            // Auto-flush buffered writes & pull from Supabase if configured
             if (getSupabaseConfig()) {
+                if (getQueuedCount() > 0) flushWriteQueue();
                 pullAllFromSupabase(true);
             }
         });
@@ -1347,6 +1348,7 @@
             `;
 
             setTimeout(() => {
+                incrementBufferedMetric('solver_runs', 1);
                 output.innerHTML = `
                     <div class="space-y-1">
                         <p class="text-emerald-400 font-bold">✓ Solver Status: OPTIMAL (0 Hard Violations)</p>
@@ -1436,6 +1438,7 @@
                 const mgr = state.managers.find(m => m.id === worker.mgrId);
                 addMessage(mgr ? mgr.name : 'Operations Admin', `Dataset & DB Sync: ${worker.name} availability changed from '${prev}' to '${val}'.`);
                 recordAudit(actorLabel || `Worker (${worker.name})`, 'AVAILABILITY_UPDATED', worker.id, `${worker.name} (Node ${worker.assignedNode || 1}): ${prev} -> ${val}.`);
+                incrementBufferedMetric('availability_updates', 1);
                 saveState();
                 syncWorkerToSupabase(worker);
                 renderAll();
@@ -1486,6 +1489,7 @@
             state.messages.unshift(msgObj);
             saveState();
             syncRowToSupabase('message_logs', { id: msgObj.id, recipient: to, message_text: text });
+            incrementBufferedMetric('sms_dispatched', 1);
             renderNotifications();
         }
 
@@ -2260,9 +2264,44 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
             renderAdminPortal();
         }
 
-        // Supabase REST API Integration
+        // Supabase REST API + Write-Behind Coalescing Buffer (High-Load Protection)
         const DEFAULT_SUPABASE_URL = 'https://tshkisxwleejszjrhrsj.supabase.co';
         const DEFAULT_SUPABASE_KEY = 'sb_publishable_nrn99DhCnZ9uJc-Wg4nwdA_2Xxq9BAW';
+        const WRITE_QUEUE_KEY = 'sf_write_queue_v1';
+
+        const syncEngine = {
+            queue: loadWriteQueue(),
+            timer: null,
+            flushing: false,
+            backoffMs: 2500,
+            lastError: null
+        };
+
+        function loadWriteQueue() {
+            try {
+                const raw = localStorage.getItem(WRITE_QUEUE_KEY);
+                if (raw) {
+                    const q = JSON.parse(raw);
+                    if (q && q.upserts && q.metricDeltas) return q;
+                }
+            } catch (_) {}
+            return { upserts: {}, metricDeltas: {} };
+        }
+
+        function saveWriteQueue() {
+            try {
+                localStorage.setItem(WRITE_QUEUE_KEY, JSON.stringify(syncEngine.queue));
+            } catch (_) {}
+        }
+
+        function getQueuedCount() {
+            let count = Object.keys(syncEngine.queue.metricDeltas || {}).length;
+            Object.values(syncEngine.queue.upserts || {}).forEach(tblMap => {
+                count += Object.keys(tblMap).length;
+            });
+            return count;
+        }
+
         function getSupabaseConfig() {
             const url = (localStorage.getItem('sf_supabase_url') || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
             const key = (localStorage.getItem('sf_supabase_key') || DEFAULT_SUPABASE_KEY).trim();
@@ -2274,12 +2313,19 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
             const txt = document.getElementById('dbStatusText');
             const dot = document.getElementById('dbStatusDot');
             if (!txt || !dot) return;
-            if (cfg) {
-                txt.textContent = 'Supabase Live';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400';
-            } else {
+            const pending = getQueuedCount();
+            if (!cfg) {
                 txt.textContent = 'Local DB';
                 dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            } else if (syncEngine.lastError && pending > 0) {
+                txt.textContent = `Retry (${pending} queued)`;
+                dot.className = 'w-2 h-2 rounded-full bg-orange-400 animate-pulse';
+            } else if (pending > 0) {
+                txt.textContent = `Buffering (${pending})`;
+                dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+            } else {
+                txt.textContent = 'Supabase Live';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400';
             }
         }
 
@@ -2305,9 +2351,73 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
             return txt ? JSON.parse(txt) : null;
         }
 
+        // Write-Behind Coalescing: multiple edits to same row ID merge into 1 latest row
         function syncRowToSupabase(table, row) {
             if (!getSupabaseConfig()) return;
-            sbFetch('POST', table, row, 'resolution=merge-duplicates,return=minimal').catch(e => console.warn('Supabase sync error:', table, e));
+            const pk = row.id || row.task_record_id || ('row_' + Date.now());
+            if (!syncEngine.queue.upserts[table]) syncEngine.queue.upserts[table] = {};
+            syncEngine.queue.upserts[table][pk] = row;
+            saveWriteQueue();
+            updateDbStatusIndicator();
+            scheduleBatchFlush();
+        }
+
+        // Buffered Atomic Delta Counter (YouTube-style view counter batching)
+        function incrementBufferedMetric(metricName, delta = 1) {
+            if (!getSupabaseConfig()) return;
+            syncEngine.queue.metricDeltas[metricName] = (syncEngine.queue.metricDeltas[metricName] || 0) + delta;
+            saveWriteQueue();
+            updateDbStatusIndicator();
+            scheduleBatchFlush();
+        }
+
+        function scheduleBatchFlush(immediate = false) {
+            if (syncEngine.timer) clearTimeout(syncEngine.timer);
+            const delay = immediate || getQueuedCount() >= 15 ? 100 : syncEngine.backoffMs;
+            syncEngine.timer = setTimeout(flushWriteQueue, delay);
+        }
+
+        async function flushWriteQueue() {
+            if (syncEngine.flushing || !getSupabaseConfig() || getQueuedCount() === 0) return;
+            syncEngine.flushing = true;
+
+            try {
+                // 1. Batch-upsert all coalesced rows per table (1 HTTP call per table instead of N)
+                const tables = Object.keys(syncEngine.queue.upserts);
+                for (const table of tables) {
+                    const rowMap = syncEngine.queue.upserts[table];
+                    const batch = Object.values(rowMap);
+                    if (batch.length === 0) continue;
+                    await sbFetch('POST', table, batch, 'resolution=merge-duplicates,return=minimal');
+                    delete syncEngine.queue.upserts[table];
+                }
+
+                // 2. Flush buffered metric deltas via atomic Postgres RPC
+                const metrics = Object.entries(syncEngine.queue.metricDeltas);
+                for (const [mName, delta] of metrics) {
+                    if (!delta) continue;
+                    try {
+                        await sbFetch('POST', 'rpc/increment_metric', { p_metric: mName, p_delta: delta });
+                    } catch (_) {
+                        // Graceful skip if increment_metric RPC hasn't been added in SQL Editor yet
+                    }
+                    delete syncEngine.queue.metricDeltas[mName];
+                }
+
+                syncEngine.lastError = null;
+                syncEngine.backoffMs = 2500;
+                saveWriteQueue();
+            } catch (err) {
+                // Rate-limited (429) or Supabase slow/offline -> exponential backoff, keep data safe in queue!
+                syncEngine.lastError = err.message;
+                syncEngine.backoffMs = Math.min(syncEngine.backoffMs * 2, 60000);
+                console.warn(`Supabase write-behind backoff (${syncEngine.backoffMs}ms):`, err.message);
+                saveWriteQueue();
+                scheduleBatchFlush(false);
+            } finally {
+                syncEngine.flushing = false;
+                updateDbStatusIndicator();
+            }
         }
 
         function syncWorkerToSupabase(w) {

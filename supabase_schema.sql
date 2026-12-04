@@ -122,7 +122,35 @@ CREATE POLICY "Allow full demo access worker_leaves" ON worker_leaves FOR ALL US
 CREATE POLICY "Allow full demo access message_logs" ON message_logs FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow full demo access dataset_sync_audit" ON dataset_sync_audit FOR ALL USING (true) WITH CHECK (true);
 
--- Grant table privileges for Supabase REST API (anon, authenticated, service_role)
+-- 8. Buffered High-Concurrency Atomic Metrics (YouTube-style Delta Counter)
+CREATE TABLE IF NOT EXISTS system_metrics (
+    metric_name TEXT PRIMARY KEY,
+    counter_value BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE system_metrics ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow full demo access system_metrics" ON system_metrics;
+CREATE POLICY "Allow full demo access system_metrics" ON system_metrics FOR ALL USING (true) WITH CHECK (true);
+
+-- Atomic increment RPC: safely applies batched deltas (+N) without race conditions
+CREATE OR REPLACE FUNCTION increment_metric(p_metric TEXT, p_delta BIGINT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    INSERT INTO system_metrics (metric_name, counter_value, updated_at)
+    VALUES (p_metric, p_delta, NOW())
+    ON CONFLICT (metric_name)
+    DO UPDATE SET
+        counter_value = system_metrics.counter_value + p_delta,
+        updated_at = NOW();
+END;
+$$;
+
+-- Grant table & function privileges for Supabase REST API (anon, authenticated, service_role)
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION increment_metric(TEXT, BIGINT) TO anon, authenticated, service_role;
