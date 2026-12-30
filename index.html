@@ -40,6 +40,17 @@
         ::-webkit-scrollbar-thumb { background: #1e3354; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #00d2ff; }
         .glass-panel { background: rgba(19, 32, 54, 0.85); backdrop-filter: blur(10px); }
+        @keyframes ai-wave {
+            0%, 100% { transform: scaleY(0.28); opacity: 0.6; }
+            50% { transform: scaleY(1); opacity: 1; }
+        }
+        .ai-wave-bar {
+            width: 3px;
+            height: 20px;
+            border-radius: 9999px;
+            transform-origin: center;
+            animation: ai-wave 0.9s ease-in-out infinite;
+        }
     </style>
 </head>
 <body class="bg-darkBg text-slate-100 min-h-screen font-sans antialiased flex flex-col">
@@ -151,7 +162,31 @@
                     </div>
                     <button onclick="stopVoiceRecognition()" class="text-[11px] text-rose-300 hover:underline font-bold">Stop Mic</button>
                 </div>
-                <audio id="sfVoicePlayer" controls playsinline class="hidden w-full h-8 rounded-lg"></audio>
+                <audio id="sfVoicePlayer" playsinline class="hidden"></audio>
+
+                <!-- Sleek Live AI Voice Assistant Stage (replaces raw audio bar) -->
+                <div id="aiVoiceStage" class="hidden px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-cyan-950/90 border border-cyan-500/40 flex items-center justify-between gap-3 shadow-lg">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="aiVoiceOrb" class="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-500 flex items-center justify-center shadow-lg shadow-cyan-500/30 shrink-0 animate-pulse">
+                            <span id="aiVoiceOrbIcon" class="text-sm">✨</span>
+                        </div>
+                        <div class="flex items-center gap-1 h-6 shrink-0" id="aiWaveBars">
+                            <span class="ai-wave-bar bg-cyan-400" style="animation-delay:0ms"></span>
+                            <span class="ai-wave-bar bg-blue-400" style="animation-delay:120ms"></span>
+                            <span class="ai-wave-bar bg-indigo-400" style="animation-delay:240ms"></span>
+                            <span class="ai-wave-bar bg-purple-400" style="animation-delay:360ms"></span>
+                            <span class="ai-wave-bar bg-cyan-300" style="animation-delay:480ms"></span>
+                        </div>
+                        <div class="min-w-0">
+                            <p id="aiVoiceStatusTitle" class="text-xs font-bold text-white truncate">ScheduleFlow Live AI</p>
+                            <p id="aiVoiceStatusSub" class="text-[10px] text-cyan-300 truncate">Deepgram Aura + Nova-3</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="liveLoopBtn" onclick="toggleHandsFreeLoop()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition">🔄 Hands-Free: OFF</button>
+                        <button type="button" onclick="interruptAiVoice()" class="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-[10px] font-bold text-white transition">⏹ Stop</button>
+                    </div>
+                </div>
 
                 <!-- Quick Role-Specific Prompt Chips -->
                 <div id="agentQuickChips" class="flex flex-wrap items-center gap-1.5">
@@ -2093,6 +2128,59 @@
         let activeVoiceBlobUrl = null;
         let dgMediaRecorder = null;
         let dgAudioChunks = [];
+        let dgSilenceTimer = null;
+        let dgAudioCtx = null;
+        let handsFreeLoop = false;
+
+        function setAiVoiceStage(mode, subtitle) {
+            const stage = document.getElementById('aiVoiceStage');
+            const title = document.getElementById('aiVoiceStatusTitle');
+            const sub = document.getElementById('aiVoiceStatusSub');
+            const orb = document.getElementById('aiVoiceOrb');
+            const icon = document.getElementById('aiVoiceOrbIcon');
+            if (!stage) return;
+            if (mode === 'idle') {
+                stage.classList.add('hidden');
+                return;
+            }
+            stage.classList.remove('hidden');
+            if (mode === 'listening') {
+                orb.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-rose-500 via-pink-500 to-amber-400 flex items-center justify-center shadow-lg shadow-rose-500/40 shrink-0 animate-pulse';
+                icon.textContent = '🎙️';
+                title.textContent = 'AI Listening...';
+                sub.textContent = subtitle || 'Speak naturally — pauses auto-send to Deepgram Nova-3';
+            } else if (mode === 'thinking') {
+                orb.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-purple-500 via-indigo-500 to-blue-500 flex items-center justify-center shadow-lg shadow-purple-500/40 shrink-0 animate-spin';
+                icon.textContent = '🧠';
+                title.textContent = 'ScheduleFlow AI Thinking...';
+                sub.textContent = subtitle || 'Validating entities & constraints...';
+            } else if (mode === 'speaking') {
+                orb.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-400 via-cyan-400 to-blue-500 flex items-center justify-center shadow-lg shadow-emerald-400/40 shrink-0 animate-pulse';
+                icon.textContent = '✨';
+                title.textContent = 'ScheduleFlow AI Speaking';
+                sub.textContent = subtitle || 'Deepgram Aura Neural Voice';
+            }
+        }
+
+        function toggleHandsFreeLoop() {
+            handsFreeLoop = !handsFreeLoop;
+            const btn = document.getElementById('liveLoopBtn');
+            if (btn) {
+                btn.textContent = handsFreeLoop ? '🔄 Hands-Free: ON' : '🔄 Hands-Free: OFF';
+                btn.className = handsFreeLoop
+                    ? 'px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400 text-[10px] font-bold text-white transition'
+                    : 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition';
+            }
+        }
+
+        function interruptAiVoice() {
+            handsFreeLoop = false;
+            const btn = document.getElementById('liveLoopBtn');
+            if (btn) btn.textContent = '🔄 Hands-Free: OFF';
+            stopSpeaking();
+            stopVoiceRecognition();
+            setAiVoiceStage('idle');
+        }
 
         async function speakText(text, force = false) {
             if (!force && !agentState.ttsEnabled) return;
@@ -2101,6 +2189,7 @@
             if (!clean) return;
 
             if (serverDeepgramActive && window.location.protocol.startsWith('http')) {
+                setAiVoiceStage('speaking', 'Generating Deepgram Aura neural voice...');
                 try {
                     const resp = await fetch('/api/voice/tts', {
                         method: 'POST',
@@ -2111,19 +2200,20 @@
                         const blob = await resp.blob();
                         if (activeVoiceBlobUrl) URL.revokeObjectURL(activeVoiceBlobUrl);
                         activeVoiceBlobUrl = URL.createObjectURL(blob);
-                        const player = document.getElementById('sfVoicePlayer');
-                        if (player) {
-                            player.src = activeVoiceBlobUrl;
-                            player.volume = 1.0;
-                            player.muted = false;
-                            player.classList.remove('hidden');
-                            activeVoiceAudio = player;
-                            await player.play();
-                            return;
-                        }
-                        activeVoiceAudio = new Audio(activeVoiceBlobUrl);
-                        activeVoiceAudio.volume = 1.0;
-                        await activeVoiceAudio.play();
+                        const player = document.getElementById('sfVoicePlayer') || new Audio();
+                        player.src = activeVoiceBlobUrl;
+                        player.volume = 1.0;
+                        player.muted = false;
+                        activeVoiceAudio = player;
+                        setAiVoiceStage('speaking', clean.slice(0, 72) + (clean.length > 72 ? '...' : ''));
+                        player.onended = () => {
+                            if (handsFreeLoop) {
+                                setTimeout(() => toggleVoiceRecognition(), 350);
+                            } else {
+                                setAiVoiceStage('idle');
+                            }
+                        };
+                        await player.play();
                         return;
                     }
                 } catch (err) {
@@ -2131,10 +2221,18 @@
                 }
             }
 
-            if (!('speechSynthesis' in window)) return;
+            if (!('speechSynthesis' in window)) {
+                setAiVoiceStage('idle');
+                return;
+            }
+            setAiVoiceStage('speaking', clean.slice(0, 72));
             const utter = new SpeechSynthesisUtterance(clean);
             utter.rate = 1.05;
             utter.pitch = 1.0;
+            utter.onend = () => {
+                if (handsFreeLoop) setTimeout(() => toggleVoiceRecognition(), 350);
+                else setAiVoiceStage('idle');
+            };
             window.speechSynthesis.speak(utter);
         }
 
@@ -2145,12 +2243,13 @@
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         }
 
-        // Voice STT: Deepgram Nova-3 (via MediaRecorder) with Web Speech API fallback
+        // Voice STT: Deepgram Nova-3 (auto-silence hands-free) with Web Speech API fallback
         async function toggleVoiceRecognition() {
             if (agentState.isListening) {
                 stopVoiceRecognition();
                 return;
             }
+            stopSpeaking();
 
             if (serverDeepgramActive && window.location.protocol.startsWith('http') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                 try {
@@ -2158,12 +2257,44 @@
                     dgAudioChunks = [];
                     const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
                     dgMediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+
+                    // Auto-silence detection so user can talk naturally like a real AI assistant
+                    try {
+                        dgAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        const src = dgAudioCtx.createMediaStreamSource(stream);
+                        const analyser = dgAudioCtx.createAnalyser();
+                        analyser.fftSize = 512;
+                        src.connect(analyser);
+                        const buf = new Uint8Array(analyser.fftSize);
+                        let heardSpeech = false;
+                        let silentFrames = 0;
+                        dgSilenceTimer = setInterval(() => {
+                            if (!agentState.isListening) return;
+                            analyser.getByteTimeDomainData(buf);
+                            let peak = 0;
+                            for (let i = 0; i < buf.length; i++) {
+                                const v = Math.abs(buf[i] - 128);
+                                if (v > peak) peak = v;
+                            }
+                            if (peak > 10) {
+                                heardSpeech = true;
+                                silentFrames = 0;
+                            } else if (heardSpeech) {
+                                silentFrames++;
+                                if (silentFrames >= 14) { // ~1.4s pause after speaking -> auto send
+                                    stopVoiceRecognition();
+                                }
+                            }
+                        }, 100);
+                    } catch (_) {}
+
                     dgMediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) dgAudioChunks.push(e.data); };
                     dgMediaRecorder.onstop = async () => {
+                        if (dgSilenceTimer) { clearInterval(dgSilenceTimer); dgSilenceTimer = null; }
+                        if (dgAudioCtx) { try { dgAudioCtx.close(); } catch (_) {} dgAudioCtx = null; }
                         stream.getTracks().forEach(t => t.stop());
                         const blob = new Blob(dgAudioChunks, { type: mime || 'audio/webm' });
-                        document.getElementById('voiceInterimBar').classList.remove('hidden');
-                        document.getElementById('voiceInterimText').textContent = 'Transcribing with Deepgram Nova-3...';
+                        setAiVoiceStage('thinking', 'Transcribing with Deepgram Nova-3...');
                         try {
                             const resp = await fetch('/api/voice/stt', {
                                 method: 'POST',
@@ -2171,24 +2302,25 @@
                                 body: blob
                             });
                             const data = await resp.json();
-                            document.getElementById('voiceInterimBar').classList.add('hidden');
                             if (resp.ok && data.transcript) {
+                                setAiVoiceStage('thinking', `Heard: "${data.transcript.trim()}"`);
                                 processAgentCommand(data.transcript.trim());
                             } else {
+                                setAiVoiceStage('idle');
                                 appendAgentMsg('shield', `Deepgram STT could not hear speech (${data.detail || 'empty transcript'}). Try speaking closer to mic.`);
                             }
                         } catch (err) {
-                            document.getElementById('voiceInterimBar').classList.add('hidden');
+                            setAiVoiceStage('idle');
                             appendAgentMsg('shield', `Deepgram STT error: ${err.message}`);
                         }
                     };
                     dgMediaRecorder.start();
                     agentState.isListening = true;
                     updateMicUI(true);
-                    document.getElementById('voiceInterimBar').classList.remove('hidden');
-                    document.getElementById('voiceInterimText').textContent = '🎙️ Deepgram Nova-3 listening... click Stop when done';
+                    setAiVoiceStage('listening', 'Speak naturally — auto-sends when you pause');
                     return;
                 } catch (err) {
+                    setAiVoiceStage('idle');
                     appendAgentMsg('shield', `Microphone error (${err.message}). Falling back to browser speech.`);
                 }
             }

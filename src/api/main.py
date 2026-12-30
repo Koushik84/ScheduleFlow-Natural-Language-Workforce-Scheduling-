@@ -214,10 +214,10 @@ def test_sms_and_call(req: DirectDispatchTestRequest) -> Dict[str, Any]:
 
 @app.api_route("/api/dispatch/twiml", methods=["GET", "POST"])
 def render_scheduleflow_twiml(
-    text: str = "Hello from ScheduleFlow Workforce Scheduling. Your Friday Evening shift from 8 PM to 4 AM is assigned.",
+    text: str = "Hello from ScheduleFlow AI Workforce Assistant. Your Friday Evening shift from 8 PM to 4 AM is assigned.",
     phone: str = "",
 ) -> Response:
-    """Dynamic TwiML XML endpoint for ScheduleFlow project voice dialogs with live keypad webhook."""
+    """Conversational AI Phone TwiML: accepts BOTH natural speech and keypad (1/2)."""
     safe_text = xml_escape(text)
     action_url = "/api/dispatch/ivr-input"
     if phone:
@@ -225,11 +225,11 @@ def render_scheduleflow_twiml(
     twiml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         "<Response>"
-        f'<Gather numDigits="1" timeout="7" action="{xml_escape(action_url)}" method="POST">'
-        f'<Say voice="alice">{safe_text}</Say>'
-        '<Say voice="alice">Press 1 to accept and confirm your shift, or press 2 to decline and trigger automatic replacement.</Say>'
+        f'<Gather input="speech dtmf" numDigits="1" speechTimeout="auto" language="en-US" action="{xml_escape(action_url)}" method="POST">'
+        f'<Say voice="Polly.Joanna">{safe_text}</Say>'
+        '<Say voice="Polly.Joanna">You can speak naturally or press 1 to accept, or say decline or press 2 to request a replacement.</Say>'
         "</Gather>"
-        '<Say voice="alice">No key was pressed. Goodbye from ScheduleFlow.</Say>'
+        '<Say voice="Polly.Joanna">I did not hear a response. Please check your ScheduleFlow app. Goodbye.</Say>'
         "</Response>"
     )
     return Response(content=twiml, media_type="application/xml")
@@ -237,10 +237,12 @@ def render_scheduleflow_twiml(
 
 @app.post("/api/dispatch/ivr-input")
 async def handle_twilio_ivr_keypad(request: Request, phone: str = "") -> Response:
-    """Twilio Gather webhook: receives Digits=1 (Accept) or Digits=2 (Decline) and updates Supabase live."""
+    """Conversational AI Phone Webhook: handles spoken worker replies AND keypad 1/2, updating Supabase live."""
     raw_body = (await request.body()).decode("utf-8", errors="replace")
     form = urllib.parse.parse_qs(raw_body)
     digits = (form.get("Digits", [""])[0] or "").strip()
+    speech = (form.get("SpeechResult", [""])[0] or "").strip()
+    speech_low = speech.lower()
     called_phone = (phone or form.get("To", [""])[0] or form.get("Called", [""])[0] or "").strip()
 
     matched_worker = next(
@@ -251,14 +253,17 @@ async def handle_twilio_ivr_keypad(request: Request, phone: str = "") -> Respons
     worker_name = matched_worker["name"] if matched_worker else (called_phone or "Worker")
     ts = int(datetime.now(timezone.utc).timestamp() * 1000)
 
-    if digits == "1":
+    is_accept = digits == "1" or any(k in speech_low for k in ("yes", "accept", "confirm", "okay", "ok", "i can", "available", "sure"))
+    is_decline = digits == "2" or any(k in speech_low for k in ("no", "decline", "reject", "sick", "leave", "unavailable", "cannot", "can't"))
+
+    if is_accept and not is_decline:
         db_buffer.enqueue_upsert("workers", {"id": worker_id, "availability": "Available"})
         db_buffer.enqueue_upsert(
             "message_logs",
             {
                 "id": f"ivr_acc_{ts}",
                 "recipient": f"{worker_name} ({called_phone})",
-                "message_text": f"[IVR CONFIRMED · Key 1] {worker_name} pressed 1 to ACCEPT shift via live phone call.",
+                "message_text": f"[AI PHONE CONFIRMED] {worker_name} accepted shift ({'Key 1' if digits == '1' else 'Voice: ' + speech}).",
             },
         )
         db_buffer.enqueue_upsert(
@@ -266,9 +271,9 @@ async def handle_twilio_ivr_keypad(request: Request, phone: str = "") -> Respons
             {
                 "id": f"aud_ivr_acc_{ts}",
                 "actor_role": f"Worker ({worker_name})",
-                "action_type": "IVR_SHIFT_ACCEPTED",
+                "action_type": "AI_PHONE_SHIFT_ACCEPTED",
                 "target_id": worker_id,
-                "details": f"Pressed 1 on live Twilio call ({called_phone}). Shift confirmed in Supabase.",
+                "details": f"Confirmed shift on live AI phone call ({called_phone}): {speech or 'Key 1'}.",
             },
         )
         db_buffer.increment_metric("ivr_confirmed", 1)
@@ -276,17 +281,17 @@ async def handle_twilio_ivr_keypad(request: Request, phone: str = "") -> Respons
         reply_twiml = (
             '<?xml version="1.0" encoding="UTF-8"?>'
             "<Response>"
-            f'<Say voice="alice">Thank you {xml_escape(worker_name)}. Your shift is confirmed and updated live in ScheduleFlow. Goodbye.</Say>'
+            f'<Say voice="Polly.Joanna">Thank you {xml_escape(worker_name)}. Your shift is confirmed and updated live in ScheduleFlow. Have a great day!</Say>'
             "</Response>"
         )
-    elif digits == "2":
+    elif is_decline:
         db_buffer.enqueue_upsert("workers", {"id": worker_id, "availability": "Unavailable"})
         db_buffer.enqueue_upsert(
             "message_logs",
             {
                 "id": f"ivr_dec_{ts}",
                 "recipient": f"{worker_name} ({called_phone})",
-                "message_text": f"[IVR DECLINED · Key 2] {worker_name} pressed 2 to DECLINE shift. Marked Unavailable & replacement triggered.",
+                "message_text": f"[AI PHONE DECLINED] {worker_name} declined shift ({'Key 2' if digits == '2' else 'Voice: ' + speech}). Replacement triggered.",
             },
         )
         db_buffer.enqueue_upsert(
@@ -294,9 +299,9 @@ async def handle_twilio_ivr_keypad(request: Request, phone: str = "") -> Respons
             {
                 "id": f"aud_ivr_dec_{ts}",
                 "actor_role": f"Worker ({worker_name})",
-                "action_type": "IVR_SHIFT_DECLINED",
+                "action_type": "AI_PHONE_SHIFT_DECLINED",
                 "target_id": worker_id,
-                "details": f"Pressed 2 on live Twilio call ({called_phone}). Marked Unavailable for CP-SAT replacement.",
+                "details": f"Declined shift on live AI phone call ({called_phone}): {speech or 'Key 2'}. Marked Unavailable.",
             },
         )
         db_buffer.increment_metric("ivr_declined", 1)
@@ -304,14 +309,18 @@ async def handle_twilio_ivr_keypad(request: Request, phone: str = "") -> Respons
         reply_twiml = (
             '<?xml version="1.0" encoding="UTF-8"?>'
             "<Response>"
-            f'<Say voice="alice">Understood {xml_escape(worker_name)}. You are marked unavailable and ScheduleFlow is assigning a replacement worker now. Goodbye.</Say>'
+            f'<Say voice="Polly.Joanna">Understood {xml_escape(worker_name)}. I have marked you unavailable and triggered our scheduler to assign a replacement worker. Take care!</Say>'
             "</Response>"
         )
     else:
+        action_url = f"/api/dispatch/ivr-input?phone={urllib.parse.quote(called_phone)}" if called_phone else "/api/dispatch/ivr-input"
         reply_twiml = (
             '<?xml version="1.0" encoding="UTF-8"?>'
             "<Response>"
-            '<Say voice="alice">Invalid key pressed. Please check your ScheduleFlow app. Goodbye.</Say>'
+            f'<Gather input="speech dtmf" numDigits="1" speechTimeout="auto" language="en-US" action="{xml_escape(action_url)}" method="POST">'
+            f'<Say voice="Polly.Joanna">Sorry {xml_escape(worker_name)}, I did not catch that. Please say yes or press 1 to accept your shift, or say no or press 2 to decline.</Say>'
+            "</Gather>"
+            '<Say voice="Polly.Joanna">Goodbye from ScheduleFlow.</Say>'
             "</Response>"
         )
 
