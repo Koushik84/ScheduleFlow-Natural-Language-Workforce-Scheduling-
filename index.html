@@ -2673,6 +2673,22 @@
                 return;
             }
 
+            // Step 0b: Farewell / Thank you -> polite sign-off & auto turn OFF voice mode
+            if (/\b(thank\s*you|thanks|thankyou|thx|bye|goodbye|see you|that'?s all|stop voice|turn off voice|close voice|no thanks)\b/.test(cleanGreet)) {
+                handsFreeLoop = false;
+                const loopBtn = document.getElementById('liveLoopBtn');
+                if (loopBtn) {
+                    loopBtn.textContent = '🔄 Auto-Interact: OFF';
+                    loopBtn.className = 'px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition';
+                }
+                stopVoiceRecognition();
+                const name = getRoleDisplayName().split(' ')[0];
+                const byeMsg = `You're welcome, ${name}! Have a great day. Voice mode is now turned off.`;
+                appendAgentMsg('agent', byeMsg, 'Farewell/Thank-you detected -> disabled voice loop & closed AI sphere.');
+                speakText(`You're welcome, ${name}! Have a great day.`, true);
+                return;
+            }
+
             // Step 1: Deterministic Adversarial Shield
             const shield = runAdversarialShield(userText);
             if (shield.blocked) {
