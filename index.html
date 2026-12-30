@@ -2338,9 +2338,10 @@
                     text: `${salutation}, ${name}! Welcome to ScheduleFlow. What brings you here today? Speak, type, or choose from the list below:`,
                     voiceText: `${salutation} ${name}! Welcome to ScheduleFlow. What brings you here today? You can check all three teams' performance, approve manager leaves, inspect database sync, or run enterprise scheduling.`,
                     options: [
+                        { label: '👥 Available & Not Available People', prompt: 'Show available and not available people' },
+                        { label: '📞 Assign Maya Mon–Fri 9am–5pm (Call)', prompt: 'Assign Maya Monday to Friday 9am to 5pm via call' },
                         { label: '🏢 All 3 Teams Performance', prompt: 'Show all 3 teams performance' },
                         { label: '✅ Pending Manager Leaves', prompt: 'Who has pending leaves?' },
-                        { label: '👔 Approve Sarah Leave', prompt: 'Approve Sarah leave' },
                         { label: '🗄️ Supabase Sync Audit', prompt: 'Show Supabase database audit log' }
                     ]
                 };
@@ -2355,11 +2356,11 @@
                     text: `${salutation}, ${name}! Welcome to ScheduleFlow. What brings you here today? Speak, type, or choose from the list below:`,
                     voiceText: `${salutation} ${name.split(' ')[0]}! Welcome to ScheduleFlow. What brings you here today? You can check who is available on your team, approve worker leave, run shift scheduling, or update your own availability.`,
                     options: [
-                        { label: '👥 Who is Available on My Team?', prompt: 'Who is available in my team?' },
+                        { label: '👥 Available & Not Available Team', prompt: 'Show available and not available people' },
+                        { label: `📞 Assign ${targetFirst} Mon–Fri 9am–5pm (Call)`, prompt: `Assign ${targetFirst} Monday to Friday 9am to 5pm via call` },
                         { label: `✅ Approve ${targetFirst}'s Leave`, prompt: `Approve ${targetFirst} leave` },
                         { label: '⚡ Run Evening Shift Schedule', prompt: 'Schedule 2 workers evening shift max 35h' },
-                        { label: '📊 Team Performance Report', prompt: 'Show my team performance' },
-                        { label: '🟢 Set My Status to On-Call', prompt: 'Set my status to On-Call' }
+                        { label: '📊 Team Performance Report', prompt: 'Show my team performance' }
                     ]
                 };
             }
@@ -2966,6 +2967,10 @@
                 return;
             }
 
+            // Step 1b: Voice & Text People Availability (Available vs Not Available) + Live Mon-Fri Shift Assign & SMS/IVR Notify
+            const handledShift = await tryHandleVoiceShiftOrAvailability(userText);
+            if (handledShift) return;
+
             // Step 2: If Gemini API key is configured, invoke Gemini 2.5 Flash Thinking Mode
             const apiKey = localStorage.getItem('sf_gemini_api_key');
             if (apiKey) {
@@ -2996,6 +3001,163 @@
                 appendAgentMsg('agent', localRes.reply, localRes.thinking);
             }
             speakText(localRes.reply);
+        }
+
+        function parseTimeRangeFromSpeech(lower) {
+            const to24 = (h, m, mer) => {
+                let hr = parseInt(h, 10);
+                const min = m ? parseInt(m, 10) : 0;
+                if (mer) {
+                    const ml = mer.toLowerCase();
+                    if (ml === 'pm' && hr < 12) hr += 12;
+                    if (ml === 'am' && hr === 12) hr = 0;
+                }
+                return `${String(hr).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+            };
+            const rx = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
+            const m = lower.match(rx);
+            if (m) {
+                let startMer = m[3];
+                const endMer = m[6];
+                if (!startMer && endMer && parseInt(m[1], 10) <= 12 && parseInt(m[4], 10) <= 12) {
+                    startMer = parseInt(m[1], 10) > parseInt(m[4], 10) ? 'am' : endMer;
+                }
+                return { startTime: to24(m[1], m[2], startMer), endTime: to24(m[4], m[5], endMer) };
+            }
+            if (lower.includes('morning')) return { startTime: '08:00', endTime: '16:00' };
+            if (lower.includes('afternoon')) return { startTime: '12:00', endTime: '20:00' };
+            if (lower.includes('evening')) return { startTime: '16:00', endTime: '00:00' };
+            if (lower.includes('night')) return { startTime: '00:00', endTime: '08:00' };
+            return { startTime: '09:00', endTime: '17:00' };
+        }
+
+        function parseWeekdaysFromSpeech(lower) {
+            if (/(mon(?:day)?\s*(?:to|-|through|thru)\s*fri(?:day)?|weekdays|all week|full week)/i.test(lower)) {
+                return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+            }
+            const days = [];
+            if (/\bmon(?:day)?\b/i.test(lower)) days.push('Mon');
+            if (/\btue(?:sday)?\b/i.test(lower)) days.push('Tue');
+            if (/\bwed(?:nesday)?\b/i.test(lower)) days.push('Wed');
+            if (/\bthu(?:rsday)?\b/i.test(lower)) days.push('Thu');
+            if (/\bfri(?:day)?\b/i.test(lower)) days.push('Fri');
+            return days.length ? days : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+        }
+
+        async function tryHandleVoiceShiftOrAvailability(userText) {
+            const role = state.currentRole;
+            if (role !== 'admin' && role !== 'manager') return false;
+            if (role === 'admin' && !loggedInAdmin) return false;
+            if (role === 'manager' && !loggedInManagerId) return false;
+
+            const lower = userText.toLowerCase();
+            const currentMgr = role === 'manager' ? state.managers.find(m => m.id === loggedInManagerId) : null;
+            const scopeWorkers = role === 'admin' ? state.workers : state.workers.filter(w => w.mgrId === currentMgr.id);
+            const actorLabel = role === 'admin' ? 'Admin (Voice/Text AI)' : `Manager ${currentMgr.name}`;
+
+            // 1. Show Available & Not Available People list
+            const asksAvailability =
+                (lower.includes('available') || lower.includes('not available') || lower.includes('unavailable') || lower.includes('availability') || lower.includes('people list') || lower.includes('worker list')) &&
+                !(/\b(assign|book|give shift|notify)\b/.test(lower));
+            if (asksAvailability && !lower.includes('set my') && !lower.includes('my status')) {
+                const avail = scopeWorkers.filter(w => w.availability === 'Available');
+                const notAvail = scopeWorkers.filter(w => w.availability !== 'Available');
+                const availStr = avail.length ? avail.map(w => `${w.name} (${w.teamId.toUpperCase()})`).join(', ') : 'None';
+                const notAvailStr = notAvail.length ? notAvail.map(w => `${w.name} [${w.availability}]`).join(', ') : 'None';
+                const reply = `🟢 Available (${avail.length}): ${availStr}.\n🔴 Not Available (${notAvail.length}): ${notAvailStr}.\nTap a worker below or say "Assign [Name] Monday to Friday 9am to 5pm via call" to schedule & notify them.`;
+                const quickOpts = avail.slice(0, 4).map(w => ({
+                    label: `📞 Assign ${w.name.split(' ')[0]} Mon–Fri 9–5 (Call)`,
+                    prompt: `Assign ${w.name} Monday to Friday 9am to 5pm via call`
+                }));
+                appendAgentMsg('agent', reply, `Listed ${avail.length} available and ${notAvail.length} not-available workers for ${actorLabel}.`, quickOpts);
+                speakText(`There are ${avail.length} available workers: ${avail.slice(0, 5).map(w => w.name).join(', ')}. And ${notAvail.length} not available: ${notAvail.length ? notAvail.map(w => w.name).join(', ') : 'none'}. Who would you like to assign for Monday to Friday?`);
+                return true;
+            }
+
+            // 2. Assign specific worker Mon-Fri (any time) + live SMS / IVR Call notification
+            const isAssignIntent = /\b(assign|schedule|book|put|notify|call|sms|shift)\b/.test(lower);
+            const matchedWorker = scopeWorkers.find(w => {
+                const full = w.name.toLowerCase();
+                const first = full.split(' ')[0];
+                return lower.includes(full) || new RegExp(`\\b${first}\\b`, 'i').test(lower);
+            });
+
+            if (isAssignIntent && matchedWorker && !lower.includes('leave') && !lower.includes('approve')) {
+                if (matchedWorker.availability !== 'Available' && !lower.includes('force')) {
+                    const availOpts = scopeWorkers.filter(w => w.availability === 'Available').slice(0, 3);
+                    const warnMsg = `${matchedWorker.name} is currently NOT available (${matchedWorker.availability}). Please pick an available worker instead: ${availOpts.map(w => w.name).join(', ')}.`;
+                    appendAgentMsg(
+                        'shield',
+                        warnMsg,
+                        `Availability guard: ${matchedWorker.name} status is '${matchedWorker.availability}'.`
+                    );
+                    speakText(warnMsg);
+                    return true;
+                }
+
+                const days = parseWeekdaysFromSpeech(lower);
+                const daysLabel = days.length === 5 ? 'Monday to Friday' : days.join(', ');
+                const { startTime, endTime } = parseTimeRangeFromSpeech(lower);
+
+                let channel = 'call';
+                if ((lower.includes('sms') || lower.includes('text') || lower.includes('message')) && (lower.includes('call') || lower.includes('ivr') || lower.includes('phone'))) {
+                    channel = 'both';
+                } else if (lower.includes('sms') || lower.includes('text') || lower.includes('message')) {
+                    channel = 'sms';
+                } else if (lower.includes('both')) {
+                    channel = 'both';
+                }
+
+                const workMatch = userText.match(/\bfor\s+([a-zA-Z0-9 &/-]{3,40}?)(?:\s+(?:via|by|on|from|using|and|$))/i);
+                const workTitle = workMatch ? workMatch[1].trim() : `${matchedWorker.role} Shift`;
+                const notifyMsg = `Hello ${matchedWorker.name}, ${actorLabel} has assigned you to ${workTitle} on ${daysLabel} from ${startTime} to ${endTime}. Press 1 or say yes to accept, or press 2 to decline.`;
+
+                let dispatchSummary = 'Logged';
+                try {
+                    const resp = await fetch('/api/dispatch/test', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phones: [matchedWorker.phone], channel, message: notifyMsg })
+                    });
+                    const data = await resp.json();
+                    dispatchSummary = (data.results || []).map(r => {
+                        if (r.status === 'FAILED') {
+                            const m = (r.error || '').match(/"message":"([^"]+)"/);
+                            return `${r.channel}: FAILED (${m ? m[1] : 'Trial limit'})`;
+                        }
+                        return `${r.channel}: ${r.status}${r.sid ? ' (' + r.sid.slice(0, 10) + '...)' : ''}`;
+                    }).join(' | ') || 'Dispatched';
+                } catch (err) {
+                    dispatchSummary = `Local log (${err.message})`;
+                }
+
+                if (!state.shiftAssignments) state.shiftAssignments = [];
+                state.shiftAssignments.unshift({
+                    id: 'sh_' + Date.now(),
+                    workerId: matchedWorker.id,
+                    workerName: matchedWorker.name,
+                    phone: matchedWorker.phone,
+                    days: days.join(', '),
+                    startTime,
+                    endTime,
+                    workTitle,
+                    channel,
+                    assignedBy: actorLabel,
+                    dispatchStatus: dispatchSummary
+                });
+
+                addMessage(`${matchedWorker.name} (${matchedWorker.phone})`, `[AI SHIFT ASSIGNED · ${channel.toUpperCase()}] ${workTitle} (${daysLabel}, ${startTime}–${endTime}) by ${actorLabel}.`);
+                logAuditEvent(actorLabel, 'AI_SHIFT_ASSIGNED_NOTIFIED', matchedWorker.id, `Assigned ${matchedWorker.name} to ${workTitle} (${daysLabel} ${startTime}–${endTime}) via ${channel.toUpperCase()}.`);
+                saveState();
+                renderAll();
+
+                const reply = `Assigned ${matchedWorker.name} (${matchedWorker.phone}) to ${workTitle} on ${daysLabel} from ${startTime} to ${endTime}. Notification sent via ${channel.toUpperCase()} → ${dispatchSummary}.`;
+                appendAgentMsg('agent', reply, `Voice/Text shift assignment + live ${channel.toUpperCase()} dispatch executed.`);
+                speakText(`Done! I assigned ${matchedWorker.name} to ${workTitle} on ${daysLabel} from ${startTime} to ${endTime}, and sent the notification via ${channel === 'both' ? 'SMS and phone call' : channel}.`);
+                return true;
+            }
+
+            return false;
         }
 
         function runLocalRoleAgent(text) {
