@@ -51,6 +51,44 @@
             transform-origin: center;
             animation: ai-wave 0.9s ease-in-out infinite;
         }
+        @keyframes sphere-breathe {
+            0%, 100% { transform: scale(0.95); filter: brightness(1); }
+            50% { transform: scale(1.08); filter: brightness(1.22); }
+        }
+        @keyframes sphere-spin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.06); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        @keyframes sphere-ripple {
+            0% { transform: scale(0.85); opacity: 0.75; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
+        .sf-sphere-wrap { position: relative; width: 92px; height: 92px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .sf-sphere-ring { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid rgba(34, 211, 238, 0.55); animation: sphere-ripple 2s ease-out infinite; pointer-events: none; }
+        .sf-sphere-ring-2 { animation-delay: 0.9s; }
+        .sf-sphere {
+            width: 72px; height: 72px; border-radius: 9999px;
+            background: radial-gradient(circle at 30% 28%, #e0f2fe 0%, #38bdf8 28%, #6366f1 68%, #1e1b4b 100%);
+            box-shadow: 0 0 28px rgba(56, 189, 248, 0.65), inset -8px -10px 20px rgba(15, 23, 42, 0.6), inset 6px 6px 14px rgba(255, 255, 255, 0.45);
+            animation: sphere-breathe 2.2s ease-in-out infinite;
+            transition: background 0.35s ease, box-shadow 0.35s ease;
+        }
+        .sf-sphere-listening {
+            background: radial-gradient(circle at 30% 28%, #ffe4e6 0%, #fb7185 30%, #f43f5e 65%, #4c0519 100%);
+            box-shadow: 0 0 34px rgba(244, 63, 94, 0.75), inset -8px -10px 20px rgba(15, 23, 42, 0.55), inset 6px 6px 14px rgba(255, 255, 255, 0.5);
+            animation: sphere-breathe 1.1s ease-in-out infinite;
+        }
+        .sf-sphere-thinking {
+            background: radial-gradient(circle at 30% 28%, #f3e8ff 0%, #a855f7 32%, #4f46e5 68%, #1e1b4b 100%);
+            box-shadow: 0 0 34px rgba(168, 85, 247, 0.75), inset -8px -10px 20px rgba(15, 23, 42, 0.55), inset 6px 6px 14px rgba(255, 255, 255, 0.5);
+            animation: sphere-spin 1.6s linear infinite;
+        }
+        .sf-sphere-speaking {
+            background: radial-gradient(circle at 30% 28%, #d1fae5 0%, #34d399 28%, #06b6d4 65%, #0f172a 100%);
+            box-shadow: 0 0 38px rgba(52, 211, 153, 0.8), inset -8px -10px 20px rgba(15, 23, 42, 0.5), inset 6px 6px 14px rgba(255, 255, 255, 0.55);
+            animation: sphere-breathe 0.85s ease-in-out infinite;
+        }
     </style>
 </head>
 <body class="bg-darkBg text-slate-100 min-h-screen font-sans antialiased flex flex-col">
@@ -164,27 +202,20 @@
                 </div>
                 <audio id="sfVoicePlayer" playsinline class="hidden"></audio>
 
-                <!-- Sleek Live AI Voice Assistant Stage (replaces raw audio bar) -->
-                <div id="aiVoiceStage" class="hidden px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-cyan-950/90 border border-cyan-500/40 flex items-center justify-between gap-3 shadow-lg">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div id="aiVoiceOrb" class="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-500 flex items-center justify-center shadow-lg shadow-cyan-500/30 shrink-0 animate-pulse">
-                            <span id="aiVoiceOrbIcon" class="text-sm">✨</span>
-                        </div>
-                        <div class="flex items-center gap-1 h-6 shrink-0" id="aiWaveBars">
-                            <span class="ai-wave-bar bg-cyan-400" style="animation-delay:0ms"></span>
-                            <span class="ai-wave-bar bg-blue-400" style="animation-delay:120ms"></span>
-                            <span class="ai-wave-bar bg-indigo-400" style="animation-delay:240ms"></span>
-                            <span class="ai-wave-bar bg-purple-400" style="animation-delay:360ms"></span>
-                            <span class="ai-wave-bar bg-cyan-300" style="animation-delay:480ms"></span>
-                        </div>
-                        <div class="min-w-0">
-                            <p id="aiVoiceStatusTitle" class="text-xs font-bold text-white truncate">ScheduleFlow Live AI</p>
-                            <p id="aiVoiceStatusSub" class="text-[10px] text-cyan-300 truncate">Deepgram Aura + Nova-3</p>
-                        </div>
+                <!-- 3D Glowing Spherical AI Voice Assistant (Auto-Speak + Interactive Loop) -->
+                <div id="aiVoiceStage" class="hidden px-4 py-4 rounded-2xl bg-gradient-to-b from-slate-950/95 via-indigo-950/90 to-slate-950/95 border border-cyan-500/40 flex flex-col items-center justify-center gap-3 shadow-2xl">
+                    <div class="sf-sphere-wrap" onclick="toggleVoiceRecognition()" title="Tap sphere to speak or interrupt">
+                        <div id="aiSphereRing1" class="sf-sphere-ring"></div>
+                        <div id="aiSphereRing2" class="sf-sphere-ring sf-sphere-ring-2"></div>
+                        <div id="aiVoiceOrb" class="sf-sphere"></div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" id="liveLoopBtn" onclick="toggleHandsFreeLoop()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition">🔄 Hands-Free: OFF</button>
-                        <button type="button" onclick="interruptAiVoice()" class="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-[10px] font-bold text-white transition">⏹ Stop</button>
+                    <div class="text-center max-w-md">
+                        <p id="aiVoiceStatusTitle" class="text-sm font-extrabold text-white tracking-wide">ScheduleFlow AI Sphere</p>
+                        <p id="aiVoiceStatusSub" class="text-[11px] text-cyan-300 mt-0.5">Speak naturally — AI replies automatically</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="liveLoopBtn" onclick="toggleHandsFreeLoop()" class="px-3 py-1 rounded-full bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400 text-[10px] font-bold text-white transition">🔄 Auto-Interact: ON</button>
+                        <button type="button" onclick="interruptAiVoice()" class="px-3 py-1 rounded-full bg-rose-600/80 hover:bg-rose-500 text-[10px] font-bold text-white transition">✕ End Voice</button>
                     </div>
                 </div>
 
@@ -1913,6 +1944,7 @@
         }
 
         function previewDispatchVoice() {
+            unlockAudioPlayback();
             const msg = document.getElementById('dispatchTestMessage').value.trim();
             if (!msg) return;
             speakText(msg, true);
@@ -2130,14 +2162,30 @@
         let dgAudioChunks = [];
         let dgSilenceTimer = null;
         let dgAudioCtx = null;
-        let handsFreeLoop = false;
+        let handsFreeLoop = true;
+        let audioUnlocked = false;
+
+        function unlockAudioPlayback() {
+            if (audioUnlocked) return;
+            const player = document.getElementById('sfVoicePlayer');
+            if (!player) return;
+            try {
+                // Silent 1-sample WAV unlocks autoplay synchronously on user tap
+                player.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+                player.muted = false;
+                player.volume = 1.0;
+                const p = player.play();
+                if (p && p.then) p.then(() => { player.pause(); audioUnlocked = true; }).catch(() => {});
+            } catch (_) {}
+        }
 
         function setAiVoiceStage(mode, subtitle) {
             const stage = document.getElementById('aiVoiceStage');
             const title = document.getElementById('aiVoiceStatusTitle');
             const sub = document.getElementById('aiVoiceStatusSub');
             const orb = document.getElementById('aiVoiceOrb');
-            const icon = document.getElementById('aiVoiceOrbIcon');
+            const r1 = document.getElementById('aiSphereRing1');
+            const r2 = document.getElementById('aiSphereRing2');
             if (!stage) return;
             if (mode === 'idle') {
                 stage.classList.add('hidden');
@@ -2145,18 +2193,21 @@
             }
             stage.classList.remove('hidden');
             if (mode === 'listening') {
-                orb.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-rose-500 via-pink-500 to-amber-400 flex items-center justify-center shadow-lg shadow-rose-500/40 shrink-0 animate-pulse';
-                icon.textContent = '🎙️';
-                title.textContent = 'AI Listening...';
-                sub.textContent = subtitle || 'Speak naturally — pauses auto-send to Deepgram Nova-3';
+                orb.className = 'sf-sphere sf-sphere-listening';
+                if (r1) r1.style.borderColor = 'rgba(244, 63, 94, 0.65)';
+                if (r2) r2.style.borderColor = 'rgba(251, 113, 133, 0.45)';
+                title.textContent = 'Listening to you...';
+                sub.textContent = subtitle || 'Speak naturally — pauses auto-send to AI';
             } else if (mode === 'thinking') {
-                orb.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-purple-500 via-indigo-500 to-blue-500 flex items-center justify-center shadow-lg shadow-purple-500/40 shrink-0 animate-spin';
-                icon.textContent = '🧠';
-                title.textContent = 'ScheduleFlow AI Thinking...';
-                sub.textContent = subtitle || 'Validating entities & constraints...';
+                orb.className = 'sf-sphere sf-sphere-thinking';
+                if (r1) r1.style.borderColor = 'rgba(168, 85, 247, 0.65)';
+                if (r2) r2.style.borderColor = 'rgba(99, 102, 241, 0.45)';
+                title.textContent = 'AI Thinking...';
+                sub.textContent = subtitle || 'Understanding your request...';
             } else if (mode === 'speaking') {
-                orb.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-400 via-cyan-400 to-blue-500 flex items-center justify-center shadow-lg shadow-emerald-400/40 shrink-0 animate-pulse';
-                icon.textContent = '✨';
+                orb.className = 'sf-sphere sf-sphere-speaking';
+                if (r1) r1.style.borderColor = 'rgba(52, 211, 153, 0.7)';
+                if (r2) r2.style.borderColor = 'rgba(34, 211, 238, 0.5)';
                 title.textContent = 'ScheduleFlow AI Speaking';
                 sub.textContent = subtitle || 'Deepgram Aura Neural Voice';
             }
@@ -2166,17 +2217,20 @@
             handsFreeLoop = !handsFreeLoop;
             const btn = document.getElementById('liveLoopBtn');
             if (btn) {
-                btn.textContent = handsFreeLoop ? '🔄 Hands-Free: ON' : '🔄 Hands-Free: OFF';
+                btn.textContent = handsFreeLoop ? '🔄 Auto-Interact: ON' : '🔄 Auto-Interact: OFF';
                 btn.className = handsFreeLoop
-                    ? 'px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400 text-[10px] font-bold text-white transition'
-                    : 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition';
+                    ? 'px-3 py-1 rounded-full bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400 text-[10px] font-bold text-white transition'
+                    : 'px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition';
             }
         }
 
         function interruptAiVoice() {
             handsFreeLoop = false;
             const btn = document.getElementById('liveLoopBtn');
-            if (btn) btn.textContent = '🔄 Hands-Free: OFF';
+            if (btn) {
+                btn.textContent = '🔄 Auto-Interact: OFF';
+                btn.className = 'px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-slate-200 transition';
+            }
             stopSpeaking();
             stopVoiceRecognition();
             setAiVoiceStage('idle');
@@ -2245,11 +2299,18 @@
 
         // Voice STT: Deepgram Nova-3 (auto-silence hands-free) with Web Speech API fallback
         async function toggleVoiceRecognition() {
+            unlockAudioPlayback();
             if (agentState.isListening) {
                 stopVoiceRecognition();
                 return;
             }
             stopSpeaking();
+            handsFreeLoop = true;
+            const loopBtn = document.getElementById('liveLoopBtn');
+            if (loopBtn) {
+                loopBtn.textContent = '🔄 Auto-Interact: ON';
+                loopBtn.className = 'px-3 py-1 rounded-full bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400 text-[10px] font-bold text-white transition';
+            }
 
             if (serverDeepgramActive && window.location.protocol.startsWith('http') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                 try {
@@ -2422,6 +2483,7 @@
 
         async function handleAgentSubmit(e) {
             e.preventDefault();
+            unlockAudioPlayback();
             const input = document.getElementById('agentTextInput');
             const text = input.value.trim();
             if (!text) return;
