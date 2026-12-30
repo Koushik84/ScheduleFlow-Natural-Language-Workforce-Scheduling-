@@ -115,7 +115,23 @@ def test_voice_and_twiml_endpoints():
     assert health.status_code == 200
     assert "deepgram_configured" in health.json()
 
-    twiml = client.get("/api/dispatch/twiml", params={"text": "Shift assigned on Team Alpha."})
+    twiml = client.get("/api/dispatch/twiml", params={"text": "Shift assigned on Team Alpha.", "phone": "+4915567881560"})
     assert twiml.status_code == 200
-    assert "<Response>" in twiml.text and "Team Alpha" in twiml.text
+    assert "<Response>" in twiml.text and "/api/dispatch/ivr-input" in twiml.text
+
+    ivr_accept = client.post(
+        "/api/dispatch/ivr-input?phone=%2B4915567881560",
+        content="Digits=1&To=%2B4915567881560",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert ivr_accept.status_code == 200
+    assert "confirmed" in ivr_accept.text.lower()
+
+    ivr_decline = client.post(
+        "/api/dispatch/ivr-input?phone=%2B4915567881560",
+        content="Digits=2&To=%2B4915567881560",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert ivr_decline.status_code == 200
+    assert "unavailable" in ivr_decline.text.lower()
 

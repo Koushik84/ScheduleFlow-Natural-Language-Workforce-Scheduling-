@@ -121,7 +121,10 @@ class OutboundDispatcher:
             voice_url = self.twilio_voice_url or "https://demo.twilio.com/docs/voice.xml"
             if "/api/dispatch/twiml" in voice_url:
                 sep = "&" if "?" in voice_url else "?"
-                voice_url = f"{voice_url}{sep}text={urllib.parse.quote(ivr_script)}"
+                voice_url = (
+                    f"{voice_url}{sep}text={urllib.parse.quote(ivr_script)}"
+                    f"&phone={urllib.parse.quote(to_phone)}"
+                )
             try:
                 call_params = (
                     {"To": to_phone, "From": self.twilio_from, "Url": voice_url}
