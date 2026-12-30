@@ -2014,6 +2014,73 @@
             // Private welcome messages are created per authenticated session in renderAgentChatLog()
         }
 
+        function getRoleDisplayName() {
+            if (state.currentRole === 'admin') return 'Admin';
+            if (state.currentRole === 'manager' && loggedInManagerId) {
+                const mgr = state.managers.find(m => m.id === loggedInManagerId);
+                return mgr ? mgr.name : 'Manager';
+            }
+            if (state.currentRole === 'worker' && loggedInWorkerId) {
+                const w = state.workers.find(x => x.id === loggedInWorkerId);
+                return w ? w.name : 'Worker';
+            }
+            return 'there';
+        }
+
+        function getGreetingAndOptions() {
+            const hr = new Date().getHours();
+            const salutation = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
+            const name = getRoleDisplayName();
+
+            if (state.currentRole === 'admin') {
+                return {
+                    text: `${salutation}, ${name}! Welcome to ScheduleFlow. What brings you here today? Speak, type, or choose from the list below:`,
+                    voiceText: `${salutation} ${name}! Welcome to ScheduleFlow. What brings you here today? You can check all three teams' performance, approve manager leaves, inspect database sync, or run enterprise scheduling.`,
+                    options: [
+                        { label: '🏢 All 3 Teams Performance', prompt: 'Show all 3 teams performance' },
+                        { label: '✅ Pending Manager Leaves', prompt: 'Who has pending leaves?' },
+                        { label: '👔 Approve Sarah Leave', prompt: 'Approve Sarah leave' },
+                        { label: '🗄️ Supabase Sync Audit', prompt: 'Show Supabase database audit log' }
+                    ]
+                };
+            }
+            if (state.currentRole === 'manager') {
+                const mgr = state.managers.find(m => m.id === loggedInManagerId);
+                const myWorkers = mgr ? state.workers.filter(w => w.mgrId === mgr.id) : [];
+                const pendingW = mgr ? state.workerLeaves.find(l => l.mgrId === mgr.id && l.status === 'Pending') : null;
+                const targetW = pendingW ? state.workers.find(w => w.id === pendingW.workerId) : myWorkers[0];
+                const targetFirst = targetW ? targetW.name.split(' ')[0] : 'worker';
+                return {
+                    text: `${salutation}, ${name}! Welcome to ScheduleFlow. What brings you here today? Speak, type, or choose from the list below:`,
+                    voiceText: `${salutation} ${name.split(' ')[0]}! Welcome to ScheduleFlow. What brings you here today? You can check who is available on your team, approve worker leave, run shift scheduling, or update your own availability.`,
+                    options: [
+                        { label: '👥 Who is Available on My Team?', prompt: 'Who is available in my team?' },
+                        { label: `✅ Approve ${targetFirst}'s Leave`, prompt: `Approve ${targetFirst} leave` },
+                        { label: '⚡ Run Evening Shift Schedule', prompt: 'Schedule 2 workers evening shift max 35h' },
+                        { label: '📊 Team Performance Report', prompt: 'Show my team performance' },
+                        { label: '🟢 Set My Status to On-Call', prompt: 'Set my status to On-Call' }
+                    ]
+                };
+            }
+            return {
+                text: `${salutation}, ${name}! Welcome to ScheduleFlow. What brings you here today? Speak, type, or choose from the list below:`,
+                voiceText: `${salutation} ${name.split(' ')[0]}! Welcome to ScheduleFlow. What brings you here today? You can apply for sick, paid, or unpaid leave, update your availability, or check your shift status.`,
+                options: [
+                    { label: '🤒 Apply for Sick Leave', prompt: 'Apply for Sick leave tomorrow' },
+                    { label: '🌴 Apply for Paid Leave', prompt: 'Apply for Paid leave' },
+                    { label: '📝 Apply for Unpaid Leave', prompt: 'Apply for Unpaid leave' },
+                    { label: '🌅 Set Availability: Morning Only', prompt: 'Set my availability to Morning Only' },
+                    { label: '✅ Mark Myself Available', prompt: 'Set my availability to Available' },
+                    { label: '💬 Check My Leave & SMS Status', prompt: 'Check my leave status & SMS' }
+                ]
+            };
+        }
+
+        function chooseAgentOption(prompt) {
+            unlockAudioPlayback();
+            processAgentCommand(prompt);
+        }
+
         function renderAgentChatLog() {
             const log = document.getElementById('agentChatLog');
             if (!log) return;
@@ -2022,10 +2089,12 @@
             if (!key) return;
 
             if (!agentState.chatsByAccount[key]) {
+                const welcome = getGreetingAndOptions();
                 agentState.chatsByAccount[key] = [{
                     sender: 'agent',
-                    text: `Private AI Assistant ready for ${getActivePersonaLabel()}. Only you can see this conversation.`,
-                    thinking: `Isolated session '${key}' · Anti-Confusion Shield active.`,
+                    text: welcome.text,
+                    thinking: `Isolated session '${key}' · Interactive concierge ready.`,
+                    options: welcome.options,
                     label: ''
                 }];
             }
@@ -2040,7 +2109,10 @@
                     wrap.innerHTML = `<div class="max-w-[90%] bg-rose-950/60 border border-rose-700/80 text-rose-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-rose-300 font-bold block">🛡️ Anti-Confusion Shield (Blocked / Clarification):</span><div>${escapeHtml(msg.text)}</div>${msg.thinking ? `<div class="text-[10px] text-rose-300/80 font-mono border-t border-rose-800/60 pt-1">Thinking: ${escapeHtml(msg.thinking)}</div>` : ''}</div>`;
                 } else {
                     wrap.className = 'flex justify-start';
-                    wrap.innerHTML = `<div class="max-w-[90%] bg-cardBg border border-cyan-800/70 text-slate-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-cyan-300 font-bold block">🤖 ScheduleFlow Agent:</span><div>${escapeHtml(msg.text)}</div>${msg.thinking ? `<div class="text-[10px] text-cyan-400/80 font-mono border-t border-cardBorder pt-1">Thought: ${escapeHtml(msg.thinking)}</div>` : ''}</div>`;
+                    const optsHtml = (msg.options && msg.options.length)
+                        ? `<div class="flex flex-wrap gap-1.5 pt-2">${msg.options.map(o => `<button type="button" onclick="chooseAgentOption('${o.prompt.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-800/80 border border-cyan-600/60 text-[11px] font-semibold text-cyan-100 transition text-left">${escapeHtml(o.label)}</button>`).join('')}</div>`
+                        : '';
+                    wrap.innerHTML = `<div class="max-w-[92%] bg-cardBg border border-cyan-800/70 text-slate-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-cyan-300 font-bold block">🤖 ScheduleFlow AI Assistant:</span><div>${escapeHtml(msg.text)}</div>${optsHtml}${msg.thinking ? `<div class="text-[10px] text-cyan-400/80 font-mono border-t border-cardBorder pt-1">Thought: ${escapeHtml(msg.thinking)}</div>` : ''}</div>`;
                 }
                 log.appendChild(wrap);
             });
@@ -2297,6 +2369,8 @@
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         }
 
+        const greetedVoiceSessions = {};
+
         // Voice STT: Deepgram Nova-3 (auto-silence hands-free) with Web Speech API fallback
         async function toggleVoiceRecognition() {
             unlockAudioPlayback();
@@ -2310,6 +2384,15 @@
             if (loopBtn) {
                 loopBtn.textContent = '🔄 Auto-Interact: ON';
                 loopBtn.className = 'px-3 py-1 rounded-full bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400 text-[10px] font-bold text-white transition';
+            }
+
+            // First time starting Voice Sphere in this session -> greet user aloud, then auto-listen!
+            const sessionKey = getCurrentAgentSessionKey();
+            if (sessionKey && !greetedVoiceSessions[sessionKey]) {
+                greetedVoiceSessions[sessionKey] = true;
+                const welcome = getGreetingAndOptions();
+                speakText(welcome.voiceText, true);
+                return;
             }
 
             if (serverDeepgramActive && window.location.protocol.startsWith('http') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -2464,7 +2547,7 @@
             }
         }
 
-        function appendAgentMsg(sender, text, thinking = null) {
+        function appendAgentMsg(sender, text, thinking = null, options = null) {
             const key = getCurrentAgentSessionKey();
             if (!key) return;
             if (!agentState.chatsByAccount[key]) agentState.chatsByAccount[key] = [];
@@ -2472,6 +2555,7 @@
                 sender,
                 text,
                 thinking,
+                options,
                 label: getActivePersonaLabel().split(' ')[0]
             });
             renderAgentChatLog();
@@ -2547,6 +2631,15 @@
 
         async function processAgentCommand(userText) {
             appendAgentMsg('user', userText);
+
+            // Step 0: Friendly conversational greeting / help / menu intent
+            const cleanGreet = userText.trim().toLowerCase().replace(/[!?.]/g, '');
+            if (/^(hi|hello|hey|good morning|good afternoon|good evening|hii|helo|help|menu|options|start|what can you do|how can you help)$/.test(cleanGreet)) {
+                const welcome = getGreetingAndOptions();
+                appendAgentMsg('agent', welcome.text, 'Greeting detected -> asked purpose & presented interactive options.', welcome.options);
+                speakText(welcome.voiceText);
+                return;
+            }
 
             // Step 1: Deterministic Adversarial Shield
             const shield = runAdversarialShield(userText);
