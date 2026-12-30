@@ -4,6 +4,7 @@
 
 # Python
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *$py.class
 venv/
@@ -14,3 +15,4 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+pyrefly.toml

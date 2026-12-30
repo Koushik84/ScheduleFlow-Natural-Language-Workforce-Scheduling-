@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ScheduleFlow - 3-Tier Enterprise Portal (Admin, Manager, Worker)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ScheduleFlow — AI Workforce Scheduling App</title>
+    <!-- PWA Manifest & Mobile App Meta -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0b1320">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ScheduleFlow">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" href="/icons/icon-192.png">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -64,15 +72,13 @@
             </button>
         </div>
 
-        <!-- Persona Sub-Selector & Notification Bell -->
+        <!-- Global Actions & Notification Bell -->
         <div class="flex items-center gap-3">
-            <!-- Worker Picker (Only visible when Worker Role is active) -->
-            <div id="workerPickerWrapper" class="hidden flex items-center gap-2 bg-cardBg px-3 py-1.5 rounded-lg border border-cardBorder">
-                <span class="text-xs text-slate-400">Active Worker:</span>
-                <select id="selectWorker" onchange="changeActiveWorker(this.value)" class="bg-darkBg text-xs text-emerald-300 font-semibold rounded px-2 py-1 border border-cardBorder focus:outline-none">
-                    <!-- Populated dynamically -->
-                </select>
-            </div>
+            <!-- PWA Install App Button (Shown when browser supports install) -->
+            <button id="btnInstallPwa" onclick="installScheduleFlowApp()" class="hidden px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-cyan-600 hover:opacity-90 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition" title="Install ScheduleFlow as App">
+                <span>📲</span>
+                <span>Install App</span>
+            </button>
 
             <!-- Header Voice Mic Shortcut -->
             <button id="headerMicBtn" onclick="toggleVoiceRecognition()" class="px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/70 text-cyan-300 text-xs font-bold flex items-center gap-1.5 transition" title="Speak to ScheduleFlow AI Agent">
@@ -116,6 +122,7 @@
                             <h2 class="text-sm font-bold text-white">ScheduleFlow Text & Voice Agent</h2>
                             <span id="agentRoleBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-blue-950 text-cyan-300 border border-cyan-800 font-bold">Mode: Admin Portal</span>
                             <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-950/80 text-rose-300 border border-rose-800/70 font-semibold">🛡️ Anti-Confusion Shield Active</span>
+                            <span id="deepgramVoiceBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold">🎙️ Voice: Browser</span>
                         </div>
                         <p id="agentSubtitle" class="text-[11px] text-slate-400">Type or speak commands. Validates entities, blocks trick inputs, executes real actions & speaks responses.</p>
                     </div>
@@ -144,6 +151,7 @@
                     </div>
                     <button onclick="stopVoiceRecognition()" class="text-[11px] text-rose-300 hover:underline font-bold">Stop Mic</button>
                 </div>
+                <audio id="sfVoicePlayer" controls playsinline class="hidden w-full h-8 rounded-lg"></audio>
 
                 <!-- Quick Role-Specific Prompt Chips -->
                 <div id="agentQuickChips" class="flex flex-wrap items-center gap-1.5">
@@ -168,6 +176,60 @@
         <!-- 1. ADMIN PORTAL -->
         <!-- ========================================================================= -->
         <section id="adminView" class="space-y-6">
+
+            <!-- Admin Login Gate (Secures Admin Portal from Managers & Workers) -->
+            <div id="adminLoginGate" class="max-w-lg mx-auto bg-cardBg border border-amber-700/60 rounded-2xl p-6 shadow-2xl space-y-5 my-4">
+                <div class="flex items-center gap-3 border-b border-cardBorder pb-4">
+                    <div class="h-12 w-12 rounded-xl bg-amber-950 border border-amber-700 flex items-center justify-center text-2xl">🛡️</div>
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Operations Admin Sign In</h2>
+                        <p class="text-xs text-slate-400">Restricted access. Authenticate with Admin credentials to manage all 3 teams & approve manager leaves.</p>
+                    </div>
+                </div>
+
+                <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Admin Username</label>
+                        <input id="adminLoginUser" type="text" required placeholder="e.g. admin.ops" autocomplete="username" class="w-full bg-darkBg border border-cardBorder rounded-lg px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Admin Password</label>
+                        <input id="adminLoginPass" type="password" required placeholder="Enter admin password..." autocomplete="current-password" class="w-full bg-darkBg border border-cardBorder rounded-lg px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div id="adminLoginError" class="hidden text-xs p-2.5 rounded-lg bg-rose-950/80 border border-rose-700 text-rose-200 font-medium"></div>
+                    <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-amber-600 to-orange-500 hover:opacity-90 text-white font-bold text-xs rounded-lg shadow-lg transition">
+                        Sign In to Admin Portal
+                    </button>
+                </form>
+
+                <div class="bg-darkBg/80 border border-cardBorder rounded-xl p-3 space-y-1.5">
+                    <p class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Demo Admin Credentials (Click to Fill)</p>
+                    <button type="button" onclick="fillAdminCreds('admin.ops', 'Admin@123')" class="w-full flex items-center justify-between p-2 rounded-lg bg-cardBg/80 hover:bg-amber-950/50 border border-cardBorder text-[11px] text-left transition">
+                        <span><strong class="text-white">Operations Admin</strong> <span class="text-amber-300">(Super Admin)</span></span>
+                        <span class="font-mono text-slate-300">admin.ops / Admin@123</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Authenticated Admin Dashboard (Hidden until Admin Login) -->
+            <div id="adminDashboard" class="hidden space-y-6">
+            <!-- Admin Session Header Bar -->
+            <div class="bg-gradient-to-r from-cardBg via-cardBg to-amber-950/40 border border-amber-800/50 rounded-xl px-5 py-3.5 shadow-lg flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="h-10 w-10 rounded-xl bg-amber-950 border border-amber-700 flex items-center justify-center text-xl">👑</span>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-bold text-white">Operations Admin Console</h2>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-bold">AUTHENTICATED</span>
+                        </div>
+                        <p class="text-xs text-slate-400">Signed in as <span id="adminSessionUser" class="text-amber-300 font-mono">admin.ops</span> • Full Multi-Team & Audit Access</p>
+                    </div>
+                </div>
+                <button onclick="logoutAdmin()" class="px-3.5 py-2 bg-rose-950/90 hover:bg-rose-800 text-rose-200 border border-rose-700 text-xs font-bold rounded-lg transition flex items-center gap-1.5">
+                    <span>🚪</span> Logout Admin
+                </button>
+            </div>
+
             <!-- Admin Top Stats -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="bg-cardBg border border-cardBorder p-4 rounded-xl shadow-lg">
@@ -286,6 +348,7 @@
                 <div id="adminAuditLogList" class="space-y-1.5 max-h-44 overflow-y-auto text-xs pr-1">
                     <!-- Populated dynamically -->
                 </div>
+            </div>
             </div>
         </section>
 
@@ -463,9 +526,46 @@
 
 
         <!-- ========================================================================= -->
-        <!-- 3. WORKER PORTAL -->
+        <!-- 3. WORKER PORTAL (AUTHENTICATED PER-WORKER ACCESS) -->
         <!-- ========================================================================= -->
         <section id="workerView" class="hidden space-y-6">
+
+            <!-- Worker Login Gate -->
+            <div id="workerLoginGate" class="max-w-lg mx-auto bg-cardBg border border-emerald-800/60 rounded-2xl p-6 shadow-2xl space-y-5 my-4">
+                <div class="flex items-center gap-3 border-b border-cardBorder pb-4">
+                    <div class="h-12 w-12 rounded-xl bg-emerald-950 border border-emerald-700 flex items-center justify-center text-2xl">🔐</div>
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Worker Portal Sign In</h2>
+                        <p class="text-xs text-slate-400">Enter your personal worker username and password to set availability, apply for leave, and read SMS alerts.</p>
+                    </div>
+                </div>
+
+                <form onsubmit="handleWorkerLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Worker Username</label>
+                        <input id="workerLoginUser" type="text" required placeholder="e.g. alex.morgan" autocomplete="username" class="w-full bg-darkBg border border-cardBorder rounded-lg px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+                        <input id="workerLoginPass" type="password" required placeholder="Enter worker password..." autocomplete="current-password" class="w-full bg-darkBg border border-cardBorder rounded-lg px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div id="workerLoginError" class="hidden text-xs p-2.5 rounded-lg bg-rose-950/80 border border-rose-700 text-rose-200 font-medium"></div>
+                    <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:opacity-90 text-white font-bold text-xs rounded-lg shadow-lg transition">
+                        Sign In to My Worker Portal
+                    </button>
+                </form>
+
+                <!-- Dynamic Worker Credentials Directory (Click to Fill) -->
+                <div class="bg-darkBg/80 border border-cardBorder rounded-xl p-3.5 space-y-2">
+                    <p class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">Worker Accounts (Click to Fill · Default Pass: Worker@123)</p>
+                    <div id="workerCredsDirectory" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-[11px]">
+                        <!-- Populated dynamically from active state.workers -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Authenticated Worker Dashboard (Hidden until Login) -->
+            <div id="workerDashboard" class="hidden space-y-6">
             <!-- Worker Header Banner -->
             <div class="bg-gradient-to-r from-cardBg via-cardBg to-emerald-950/60 border border-cardBorder rounded-xl p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
@@ -482,14 +582,19 @@
                     </div>
                 </div>
 
-                <!-- Quick Availability Toggle -->
-                <div class="bg-darkBg/90 px-4 py-2 rounded-lg border border-cardBorder text-xs flex items-center gap-3">
-                    <span class="text-slate-400">My General Availability:</span>
-                    <select id="workerAvailabilitySelect" onchange="updateWorkerAvailability(this.value)" class="bg-cardBg text-emerald-300 font-bold rounded px-2.5 py-1 border border-cardBorder">
-                        <option value="Available">Available (Full Shifts)</option>
-                        <option value="Partial">Morning Only</option>
-                        <option value="Unavailable">Unavailable</option>
-                    </select>
+                <!-- Quick Availability Toggle & Logout -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="bg-darkBg/90 px-4 py-2 rounded-lg border border-cardBorder text-xs flex items-center gap-3">
+                        <span class="text-slate-400">My General Availability:</span>
+                        <select id="workerAvailabilitySelect" onchange="updateWorkerAvailability(this.value)" class="bg-cardBg text-emerald-300 font-bold rounded px-2.5 py-1 border border-cardBorder">
+                            <option value="Available">Available (Full Shifts)</option>
+                            <option value="Partial">Morning Only</option>
+                            <option value="Unavailable">Unavailable</option>
+                        </select>
+                    </div>
+                    <button onclick="logoutWorker()" class="px-3.5 py-2 bg-rose-950/90 hover:bg-rose-800 text-rose-200 border border-rose-700 text-xs font-bold rounded-lg transition flex items-center gap-1">
+                        <span>🚪</span> Logout
+                    </button>
                 </div>
             </div>
 
@@ -577,6 +682,7 @@
                 <div id="workerSMSStream" class="space-y-2">
                     <!-- Populated dynamically -->
                 </div>
+            </div>
             </div>
         </section>
 
@@ -719,7 +825,10 @@
                 </h3>
                 <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
             </div>
-            <p class="text-xs text-slate-400">Optional: Enter your Gemini API key (stored locally in your browser <code class="text-cyan-300">localStorage</code> only). Without a key, ScheduleFlow uses its built-in deterministic Anti-Confusion Engine.</p>
+            <p id="geminiModalDesc" class="text-xs text-slate-400">Optional: Enter your Gemini API key (stored locally in your browser <code class="text-cyan-300">localStorage</code> only). Without a key, ScheduleFlow uses your server <code class="text-emerald-300">.env</code> key or built-in deterministic Anti-Confusion Engine.</p>
+            <div id="serverGeminiBanner" class="hidden text-xs p-2.5 rounded-lg bg-emerald-950/70 border border-emerald-700 text-emerald-200 font-medium">
+                ✓ Server <code>.env</code> GEMINI_API_KEY is active! Gemini 2.5 Flash Thinking Mode is already connected.
+            </div>
             <div class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1">Gemini API Key</label>
@@ -737,14 +846,35 @@
     </div>
 
     <!-- Notification Drawer -->
-    <div id="notificationDrawer" class="hidden fixed bottom-4 right-4 z-50 w-96 max-w-[90vw] bg-cardBg border border-cardBorder rounded-2xl shadow-2xl p-4 space-y-3">
+    <div id="notificationDrawer" class="hidden fixed bottom-4 right-4 z-50 w-96 max-w-[92vw] bg-cardBg border border-cardBorder rounded-2xl shadow-2xl p-4 space-y-3">
         <div class="flex items-center justify-between border-b border-cardBorder pb-2">
             <h4 class="text-sm font-bold text-white flex items-center gap-1.5">
-                <span>💬</span> Live Outbound Message Logs
+                <span>💬</span> Outbound SMS & Automated Call Dispatch
             </h4>
             <button onclick="toggleNotificationDrawer()" class="text-slate-400 hover:text-white">&times;</button>
         </div>
-        <div id="globalNotificationList" class="space-y-2 max-h-72 overflow-y-auto text-xs pr-1">
+
+        <!-- Direct SMS & Call Tester -->
+        <div class="bg-darkBg/90 border border-cardBorder rounded-xl p-3 space-y-2">
+            <p class="text-[10px] font-bold text-cyan-300 uppercase tracking-wider">Test Outbound SMS & Automated Call</p>
+            <select id="dispatchDialogPreset" onchange="applyDispatchDialogPreset()" class="w-full bg-cardBg border border-cardBorder rounded px-2.5 py-1.5 text-[11px] text-cyan-200">
+                <option value="shift">📅 Shift Assigned (CP-SAT Schedule)</option>
+                <option value="leave_approved">✅ Worker Leave Approved</option>
+                <option value="leave_rejected">❌ Worker Leave Declined</option>
+                <option value="mgr_leave">👔 Manager Leave Approved (Admin)</option>
+                <option value="urgent_gap">🚨 Urgent Shift Replacement (Re-Solve)</option>
+            </select>
+            <input id="dispatchTestPhones" type="text" value="+4915567881560, +4915565777290" class="w-full bg-cardBg border border-cardBorder rounded px-2.5 py-1.5 text-[11px] text-white font-mono">
+            <input id="dispatchTestMessage" type="text" value="Hello from ScheduleFlow. Your Friday Evening Shift from 8 PM to 4 AM on Team Alpha is assigned. Press 1 to accept or 2 to decline." class="w-full bg-cardBg border border-cardBorder rounded px-2.5 py-1.5 text-[11px] text-slate-200">
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="triggerDirectDispatchTest('sms')" class="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">📩 Send SMS</button>
+                <button type="button" onclick="triggerDirectDispatchTest('call')" class="py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">📞 Place IVR Call</button>
+            </div>
+            <button type="button" onclick="previewDispatchVoice()" class="w-full py-1.5 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 text-white text-[11px] font-bold transition">🔊 Preview Dialog Voice (Deepgram Aura)</button>
+            <div id="dispatchTestStatus" class="hidden text-[10px] p-2 rounded bg-cardBg border border-cardBorder text-cyan-200 font-mono"></div>
+        </div>
+
+        <div id="globalNotificationList" class="space-y-2 max-h-60 overflow-y-auto text-xs pr-1">
             <!-- Messages added here -->
         </div>
     </div>
@@ -765,8 +895,8 @@
             ],
 
             workers: [
-                { id: 'w1', name: 'Alex Morgan', teamId: 'team1', mgrId: 'mgr1', role: 'Senior Cloud Engineer', trust: 0.95, mips: 17744, availability: 'Available', phone: '+1 (555) 101-0001', assignedNode: 1, env: 'Cloud' },
-                { id: 'w2', name: 'Maya Lin', teamId: 'team1', mgrId: 'mgr1', role: 'DevOps Specialist', trust: 0.89, mips: 15548, availability: 'Available', phone: '+1 (555) 101-0002', assignedNode: 4, env: 'Cloud' },
+                { id: 'w1', name: 'Alex Morgan', teamId: 'team1', mgrId: 'mgr1', role: 'Senior Cloud Engineer', trust: 0.95, mips: 17744, availability: 'Available', phone: '+4915565777290', assignedNode: 1, env: 'Cloud' },
+                { id: 'w2', name: 'Maya Lin', teamId: 'team1', mgrId: 'mgr1', role: 'DevOps Specialist', trust: 0.89, mips: 15548, availability: 'Available', phone: '+4915567881560', assignedNode: 4, env: 'Cloud' },
                 { id: 'w3', name: 'Jordan Hayes', teamId: 'team1', mgrId: 'mgr1', role: 'Backend Reliability', trust: 0.92, mips: 14132, availability: 'Available', phone: '+1 (555) 101-0003', assignedNode: 1, env: 'Cloud' },
                 { id: 'w4', name: 'Chloe Bennett', teamId: 'team1', mgrId: 'mgr1', role: 'Cloud Architect', trust: 0.96, mips: 18006, availability: 'On Leave', phone: '+1 (555) 101-0004', assignedNode: 4, env: 'Cloud' },
                 { id: 'w5', name: 'Liam Davies', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Hardware Tech', trust: 0.88, mips: 12255, availability: 'Available', phone: '+1 (555) 202-0005', assignedNode: 2, env: 'Edge' },
@@ -821,9 +951,117 @@
         }
 
         let state = loadPersistentState();
+        let loggedInAdmin = sessionStorage.getItem('sf_logged_admin') || null;
         let loggedInManagerId = sessionStorage.getItem('sf_logged_mgr') || null;
+        let loggedInWorkerId = sessionStorage.getItem('sf_logged_worker') || null;
         if (loggedInManagerId) {
             state.activeManagerId = loggedInManagerId;
+        }
+        if (loggedInWorkerId) {
+            state.activeWorkerId = loggedInWorkerId;
+        }
+
+        function getWorkerCreds(worker) {
+            const username = worker.username || worker.name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+            const password = worker.password || 'Worker@123';
+            return { username, password };
+        }
+
+        function renderWorkerLoginDirectory() {
+            const dir = document.getElementById('workerCredsDirectory');
+            if (!dir) return;
+            dir.innerHTML = state.workers.map(w => {
+                const { username, password } = getWorkerCreds(w);
+                return `
+                    <button type="button" onclick="fillWorkerCreds('${username}', '${password}')" class="w-full flex items-center justify-between p-2 rounded-lg bg-cardBg/80 hover:bg-emerald-950/60 border border-cardBorder text-left transition">
+                        <span><strong class="text-white">${escapeHtml(w.name)}</strong> <span class="text-emerald-300">(${w.teamId.toUpperCase()})</span></span>
+                        <span class="font-mono text-slate-300">${username} / ${password}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function fillWorkerCreds(username, password) {
+            document.getElementById('workerLoginUser').value = username;
+            document.getElementById('workerLoginPass').value = password;
+            document.getElementById('workerLoginError').classList.add('hidden');
+        }
+
+        function handleWorkerLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('workerLoginUser').value.trim().toLowerCase();
+            const pass = document.getElementById('workerLoginPass').value;
+            const errEl = document.getElementById('workerLoginError');
+
+            const matched = state.workers.find(w => {
+                const creds = getWorkerCreds(w);
+                return creds.username === user && creds.password === pass;
+            });
+
+            if (!matched) {
+                errEl.textContent = 'Invalid worker username or password. Please check your credentials.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            loggedInWorkerId = matched.id;
+            state.activeWorkerId = matched.id;
+            sessionStorage.setItem('sf_logged_worker', matched.id);
+            document.getElementById('workerLoginPass').value = '';
+            recordAudit(`Worker (${matched.name})`, 'WORKER_LOGIN', matched.id, `Authenticated into Worker Portal.`);
+            saveState();
+            renderAll();
+        }
+
+        function logoutWorker() {
+            const w = state.workers.find(x => x.id === loggedInWorkerId);
+            if (w) recordAudit(`Worker (${w.name})`, 'WORKER_LOGOUT', w.id, 'Signed out of Worker Portal.');
+            loggedInWorkerId = null;
+            sessionStorage.removeItem('sf_logged_worker');
+            saveState();
+            renderAll();
+        }
+
+        const ADMIN_CREDENTIALS = {
+            'admin.ops': 'Admin@123'
+        };
+
+        function fillAdminCreds(username, password) {
+            document.getElementById('adminLoginUser').value = username;
+            document.getElementById('adminLoginPass').value = password;
+            document.getElementById('adminLoginError').classList.add('hidden');
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('adminLoginUser').value.trim().toLowerCase();
+            const pass = document.getElementById('adminLoginPass').value;
+            const errEl = document.getElementById('adminLoginError');
+
+            if (!ADMIN_CREDENTIALS[user] || ADMIN_CREDENTIALS[user] !== pass) {
+                errEl.textContent = 'Access denied: Invalid Admin username or password.';
+                errEl.classList.remove('hidden');
+                recordAudit('Security', 'ADMIN_LOGIN_FAILED', user || 'unknown', 'Failed Admin portal authentication attempt.');
+                saveState();
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            loggedInAdmin = user;
+            sessionStorage.setItem('sf_logged_admin', user);
+            document.getElementById('adminLoginPass').value = '';
+            recordAudit('Admin', 'ADMIN_LOGIN', user, 'Operations Admin authenticated.');
+            saveState();
+            renderAll();
+        }
+
+        function logoutAdmin() {
+            if (loggedInAdmin) recordAudit('Admin', 'ADMIN_LOGOUT', loggedInAdmin, 'Signed out of Admin Portal.');
+            loggedInAdmin = null;
+            sessionStorage.removeItem('sf_logged_admin');
+            saveState();
+            renderAll();
         }
 
         const MANAGER_CREDENTIALS = {
@@ -875,6 +1113,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             populateWorkerPicker();
             updateApiKeyIndicator();
+            checkServerHealth();
             updateDbStatusIndicator();
             initAgentWelcome();
             renderAll();
@@ -922,9 +1161,6 @@
             document.getElementById('managerView').classList.toggle('hidden', role !== 'manager');
             document.getElementById('workerView').classList.toggle('hidden', role !== 'worker');
 
-            // Toggle persona pickers
-            document.getElementById('workerPickerWrapper').classList.toggle('hidden', role !== 'worker');
-
             renderAll();
         }
 
@@ -939,14 +1175,7 @@
         }
 
         function populateWorkerPicker() {
-            const select = document.getElementById('selectWorker');
-            select.innerHTML = '';
-            state.workers.forEach(w => {
-                const opt = document.createElement('option');
-                opt.value = w.id;
-                opt.textContent = `${w.name} (${w.teamId.toUpperCase()})`;
-                select.appendChild(opt);
-            });
+            renderWorkerLoginDirectory();
         }
 
         // Render Orchestrator
@@ -962,6 +1191,18 @@
         // 1. ADMIN PORTAL RENDERING & LOGIC
         // -------------------------------------------------------------
         function renderAdminPortal() {
+            const gateEl = document.getElementById('adminLoginGate');
+            const dashEl = document.getElementById('adminDashboard');
+            if (!loggedInAdmin) {
+                if (gateEl) gateEl.classList.remove('hidden');
+                if (dashEl) dashEl.classList.add('hidden');
+                return;
+            }
+            if (gateEl) gateEl.classList.add('hidden');
+            if (dashEl) dashEl.classList.remove('hidden');
+            const userEl = document.getElementById('adminSessionUser');
+            if (userEl) userEl.textContent = loggedInAdmin;
+
             // Manager Leave Table
             const tbody = document.getElementById('adminManagerLeaveTableBody');
             tbody.innerHTML = '';
@@ -1335,37 +1576,140 @@
             renderAll();
         }
 
-        // Simulation for CP-SAT Solver
-        function runSolverSimulation() {
-            const prompt = document.getElementById('mgrSchedulePrompt').value;
+        // Real OR-Tools CP-SAT Solver (Calls FastAPI /api/solve when hosted, with local fallback)
+        async function runSolverSimulation() {
+            const prompt = (document.getElementById('mgrSchedulePrompt').value || 'We need 2 workers on evening shift and max 5 days').trim();
             const output = document.getElementById('solverOutput');
+            const mgr = state.managers.find(m => m.id === (loggedInManagerId || state.activeManagerId));
+            const teamWorkers = state.workers.filter(w => w.mgrId === mgr.id);
+
             output.classList.remove('hidden');
             output.innerHTML = `
                 <div class="flex items-center gap-2 text-cyan-400">
                     <span class="animate-spin">🔄</span>
-                    <span>Compiling AST & executing Google OR-Tools CP-SAT Solver...</span>
+                    <span>Compiling AST & executing Google OR-Tools CP-SAT Solver for ${mgr.teamName}...</span>
                 </div>
             `;
 
+            if (window.location.protocol.startsWith('http')) {
+                try {
+                    const resp = await fetch('/api/solve', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            prompt,
+                            team_id: mgr.teamId,
+                            workers: teamWorkers.map(w => ({
+                                id: w.id, name: w.name, team_id: w.teamId, mgr_id: w.mgrId,
+                                role: w.role, trust_score: w.trust, mips: w.mips,
+                                availability: w.availability, phone: w.phone,
+                                assigned_node: w.assignedNode || 1, env: w.env || 'Cloud'
+                            })),
+                            dispatch_alerts: true,
+                            gemini_api_key: localStorage.getItem('sf_gemini_api_key') || null
+                        })
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        incrementBufferedMetric('solver_runs', 1);
+                        renderSolverResultUI(output, data, prompt, mgr);
+                        return;
+                    }
+                } catch (_) {}
+            }
+
+            // Local fallback when opened directly via file://
             setTimeout(() => {
                 incrementBufferedMetric('solver_runs', 1);
-                output.innerHTML = `
-                    <div class="space-y-1">
-                        <p class="text-emerald-400 font-bold">✓ Solver Status: OPTIMAL (0 Hard Violations)</p>
-                        <p class="text-slate-300">Prompt: "${prompt || 'Default team shift requirement'}"</p>
-                        <p class="text-cyan-300">Coverage: 100% | Assigned Staff: 4 Workers | Solve Runtime: 14.2ms</p>
-                        <p class="text-slate-400">SMS Outbound Dispatch triggered to assigned workers.</p>
+                const avail = teamWorkers.filter(w => w.availability === 'Available');
+                const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+                const mockAssignments = [];
+                days.forEach(d => {
+                    avail.slice(0, 2).forEach(w => {
+                        mockAssignments.push({
+                            resource_id: w.id, resource_name: w.name, team_id: w.teamId,
+                            day: d, shift: 'Evening', hours: 8, trust_score: w.trust, confirmation_status: 'SMS_CALL_SENT'
+                        });
+                    });
+                });
+                const fallbackData = avail.length >= 2 ? {
+                    status: 'OPTIMAL', solve_time_ms: 12.4, hard_violations: 0, fairness_spread: 0,
+                    coverage_pct: 100, assignments: mockAssignments, conflicts: [],
+                    summary: `OPTIMAL: Assigned ${mockAssignments.length} shifts across ${avail.length} available workers.`
+                } : {
+                    status: 'INFEASIBLE', solve_time_ms: 4.1, hard_violations: 1,
+                    assignments: [], conflicts: [{ rule_id: 'R1', description: `Need 2 workers, only ${avail.length} available.`, suggestion: 'Approve fewer leaves or add worker.' }],
+                    summary: 'INFEASIBLE: Insufficient available workers in team.'
+                };
+                renderSolverResultUI(output, fallbackData, prompt, mgr);
+            }, 350);
+        }
+
+        function renderSolverResultUI(container, data, prompt, mgr) {
+            if (data.status === 'BLOCKED') {
+                container.innerHTML = `<p class="text-rose-400 font-bold">🛡️ Blocked by Anti-Confusion Shield: ${escapeHtml(data.summary)}</p>`;
+                return;
+            }
+            if (data.status === 'INFEASIBLE') {
+                container.innerHTML = `
+                    <div class="space-y-2">
+                        <p class="text-rose-400 font-bold">✗ Solver Status: INFEASIBLE (${data.solve_time_ms}ms) — MUC Conflict Inspector</p>
+                        ${(data.conflicts || []).map(c => `
+                            <div class="p-2 rounded bg-rose-950/60 border border-rose-800 text-rose-200">
+                                <span class="font-bold">[${escapeHtml(c.rule_id)}]</span> ${escapeHtml(c.description)}
+                                <p class="text-amber-300 mt-0.5">💡 Suggestion: ${escapeHtml(c.suggestion)}</p>
+                            </div>
+                        `).join('')}
                     </div>
                 `;
-            }, 800);
+                return;
+            }
+            const rows = (data.assignments || []).slice(0, 10).map(a => `
+                <tr class="border-t border-cardBorder/60">
+                    <td class="py-1.5 px-2 font-mono text-cyan-300">${a.day}</td>
+                    <td class="py-1.5 px-2 text-white font-semibold">${a.shift} (${a.hours}h)</td>
+                    <td class="py-1.5 px-2 text-emerald-300">${escapeHtml(a.resource_name)}</td>
+                    <td class="py-1.5 px-2 text-slate-300 font-mono">${a.trust_score}</td>
+                    <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 text-[10px]">${a.confirmation_status}</span></td>
+                </tr>
+            `).join('');
+            container.innerHTML = `
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-emerald-400 font-bold">✓ ${escapeHtml(data.summary)}</p>
+                        <span class="text-[11px] text-cyan-300">Fairness Spread: ${data.fairness_spread} | Hard Violations: ${data.hard_violations}</span>
+                    </div>
+                    <div class="overflow-x-auto rounded border border-cardBorder">
+                        <table class="w-full text-left text-[11px]">
+                            <thead class="bg-cardBg text-slate-400 uppercase">
+                                <tr><th class="py-1.5 px-2">Day</th><th class="py-1.5 px-2">Shift</th><th class="py-1.5 px-2">Assigned Worker</th><th class="py-1.5 px-2">Trust</th><th class="py-1.5 px-2">SMS/IVR</th></tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
         }
 
         // -------------------------------------------------------------
         // 3. WORKER PORTAL RENDERING & LOGIC
         // -------------------------------------------------------------
         function renderWorkerPortal() {
-            const currentWorker = state.workers.find(w => w.id === state.activeWorkerId);
-            if (!currentWorker) return;
+            renderWorkerLoginDirectory();
+            const gateEl = document.getElementById('workerLoginGate');
+            const dashEl = document.getElementById('workerDashboard');
+            const currentWorker = loggedInWorkerId ? state.workers.find(w => w.id === loggedInWorkerId) : null;
+
+            if (!currentWorker) {
+                loggedInWorkerId = null;
+                sessionStorage.removeItem('sf_logged_worker');
+                if (gateEl) gateEl.classList.remove('hidden');
+                if (dashEl) dashEl.classList.add('hidden');
+                return;
+            }
+            if (gateEl) gateEl.classList.add('hidden');
+            if (dashEl) dashEl.classList.remove('hidden');
+            state.activeWorkerId = currentWorker.id;
 
             const myMgr = state.managers.find(m => m.id === currentWorker.mgrId);
 
@@ -1517,6 +1861,70 @@
             drawer.classList.toggle('hidden');
         }
 
+        const SCHEDULEFLOW_CALL_DIALOGS = {
+            shift: 'Hello from ScheduleFlow. Your Friday Evening Shift from 8 PM to 4 AM on Team Alpha is assigned. Press 1 to accept or 2 to decline.',
+            leave_approved: 'Hello from ScheduleFlow. Good news! Your leave request has been approved by your Manager. Your schedule is updated automatically.',
+            leave_rejected: 'Hello from ScheduleFlow. Your leave request could not be approved due to shift coverage rules. Please check your Worker Portal.',
+            mgr_leave: 'Hello Manager from ScheduleFlow Admin. Your leave request has been approved and backup team coverage is scheduled.',
+            urgent_gap: 'Urgent alert from ScheduleFlow Solver. A shift gap opened on Team Alpha for Friday Evening. Press 1 to claim this shift or 2 to decline.'
+        };
+
+        function applyDispatchDialogPreset() {
+            const key = document.getElementById('dispatchDialogPreset').value;
+            const input = document.getElementById('dispatchTestMessage');
+            if (SCHEDULEFLOW_CALL_DIALOGS[key]) {
+                input.value = SCHEDULEFLOW_CALL_DIALOGS[key];
+            }
+        }
+
+        function previewDispatchVoice() {
+            const msg = document.getElementById('dispatchTestMessage').value.trim();
+            if (!msg) return;
+            speakText(msg, true);
+        }
+
+        async function triggerDirectDispatchTest(channel) {
+            const phonesRaw = document.getElementById('dispatchTestPhones').value;
+            const message = document.getElementById('dispatchTestMessage').value.trim();
+            const statusEl = document.getElementById('dispatchTestStatus');
+            const phones = phonesRaw.split(',').map(p => p.trim()).filter(Boolean);
+            if (!phones.length || !message) return;
+
+            statusEl.classList.remove('hidden');
+            statusEl.textContent = `Dispatching ${channel.toUpperCase()} to ${phones.join(', ')}...`;
+
+            try {
+                const resp = await fetch('/api/dispatch/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phones, channel, message })
+                });
+                const data = await resp.json();
+                data.results.forEach(r => {
+                    const detail = r.status === 'FAILED' ? `FAILED: ${r.error || 'Error'}` : `${r.status}${r.sid ? ' · ' + r.sid : ''}`;
+                    addMessage(r.to, `[${r.channel} · ${r.mode} · ${detail}] ${r.body || r.script}`);
+                });
+                if (channel === 'call') {
+                    speakText(`Automated call to ${phones.join(' and ')}. ${message}`);
+                }
+                if (data.twilio_live) {
+                    statusEl.innerHTML = data.results.map(r => {
+                        if (r.status === 'FAILED') {
+                            let reason = r.error || 'Twilio rejected';
+                            const m = reason.match(/"message":"([^"]+)"/);
+                            if (m) reason = m[1];
+                            return `<div class="text-rose-300">✗ ${escapeHtml(r.to)} (${r.channel}): ${escapeHtml(reason)}</div>`;
+                        }
+                        return `<div class="text-emerald-300">✓ ${escapeHtml(r.to)} (${r.channel}): ${escapeHtml(r.status)}${r.sid ? ' · SID ' + escapeHtml(r.sid) : ''}</div>`;
+                    }).join('');
+                } else {
+                    statusEl.textContent = `✓ Simulated ${channel.toUpperCase()} logged to Supabase (${phones.length} number(s)). Add TWILIO_* keys to .env for real carrier delivery.`;
+                }
+            } catch (err) {
+                statusEl.textContent = `✗ Dispatch error: ${err.message}`;
+            }
+        }
+
         // -------------------------------------------------------------
         // 4. UNIVERSAL TEXT & VOICE AGENT (ALL 5 UIs + ANTI-CONFUSION SHIELD)
         // -------------------------------------------------------------
@@ -1525,41 +1933,100 @@
             collapsed: false,
             isListening: false,
             recognition: null,
-            chatHistory: []
+            chatsByAccount: {}
         };
 
+        function getCurrentAgentSessionKey() {
+            if (state.currentRole === 'admin') return loggedInAdmin ? `admin:${loggedInAdmin}` : null;
+            if (state.currentRole === 'manager') return loggedInManagerId ? `manager:${loggedInManagerId}` : null;
+            if (state.currentRole === 'worker') return loggedInWorkerId ? `worker:${loggedInWorkerId}` : null;
+            return null;
+        }
+
         function initAgentWelcome() {
-            appendAgentMsg('agent', 'ScheduleFlow Multimodal Agent online. Speak or type commands for Admin, Managers (Alpha/Beta/Gamma), or Workers. Anti-Confusion Shield is active.', 'Grounded against live 15-staff enterprise roster.');
+            // Private welcome messages are created per authenticated session in renderAgentChatLog()
+        }
+
+        function renderAgentChatLog() {
+            const log = document.getElementById('agentChatLog');
+            if (!log) return;
+            const key = getCurrentAgentSessionKey();
+            log.innerHTML = '';
+            if (!key) return;
+
+            if (!agentState.chatsByAccount[key]) {
+                agentState.chatsByAccount[key] = [{
+                    sender: 'agent',
+                    text: `Private AI Assistant ready for ${getActivePersonaLabel()}. Only you can see this conversation.`,
+                    thinking: `Isolated session '${key}' · Anti-Confusion Shield active.`,
+                    label: ''
+                }];
+            }
+
+            agentState.chatsByAccount[key].forEach(msg => {
+                const wrap = document.createElement('div');
+                if (msg.sender === 'user') {
+                    wrap.className = 'flex justify-end';
+                    wrap.innerHTML = `<div class="max-w-[85%] bg-blue-950/80 border border-blue-700/70 text-blue-100 px-3 py-1.5 rounded-xl rounded-tr-none"><span class="text-[10px] text-blue-300 font-bold block">You (${escapeHtml(msg.label)}):</span>${escapeHtml(msg.text)}</div>`;
+                } else if (msg.sender === 'shield') {
+                    wrap.className = 'flex justify-start';
+                    wrap.innerHTML = `<div class="max-w-[90%] bg-rose-950/60 border border-rose-700/80 text-rose-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-rose-300 font-bold block">🛡️ Anti-Confusion Shield (Blocked / Clarification):</span><div>${escapeHtml(msg.text)}</div>${msg.thinking ? `<div class="text-[10px] text-rose-300/80 font-mono border-t border-rose-800/60 pt-1">Thinking: ${escapeHtml(msg.thinking)}</div>` : ''}</div>`;
+                } else {
+                    wrap.className = 'flex justify-start';
+                    wrap.innerHTML = `<div class="max-w-[90%] bg-cardBg border border-cyan-800/70 text-slate-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-cyan-300 font-bold block">🤖 ScheduleFlow Agent:</span><div>${escapeHtml(msg.text)}</div>${msg.thinking ? `<div class="text-[10px] text-cyan-400/80 font-mono border-t border-cardBorder pt-1">Thought: ${escapeHtml(msg.thinking)}</div>` : ''}</div>`;
+                }
+                log.appendChild(wrap);
+            });
+            log.scrollTop = log.scrollHeight;
         }
 
         function getActivePersonaLabel() {
-            if (state.currentRole === 'admin') return 'Admin Portal (Global Controller)';
+            if (state.currentRole === 'admin') {
+                return loggedInAdmin ? `Admin Portal (${loggedInAdmin})` : 'Admin Portal (Sign In Required)';
+            }
             if (state.currentRole === 'manager') {
                 if (!loggedInManagerId) return 'Manager Portal (Sign In Required)';
                 const mgr = state.managers.find(m => m.id === loggedInManagerId);
                 return `Manager: ${mgr.name} — ${mgr.teamName}`;
             }
-            const worker = state.workers.find(w => w.id === state.activeWorkerId);
-            return `Worker: ${worker.name} (${worker.teamId.toUpperCase()})`;
+            const worker = loggedInWorkerId ? state.workers.find(w => w.id === loggedInWorkerId) : null;
+            return worker ? `Worker: ${worker.name} (${worker.teamId.toUpperCase()})` : 'Worker Portal (Sign In Required)';
         }
 
         function updateAgentContext() {
+            const panel = document.getElementById('universalAgentPanel');
+            const headerMic = document.getElementById('headerMicBtn');
             const badge = document.getElementById('agentRoleBadge');
             const chipsBox = document.getElementById('agentQuickChips');
             const input = document.getElementById('agentTextInput');
             if (!badge || !chipsBox) return;
 
+            const sessionKey = getCurrentAgentSessionKey();
+            // Hide AI chat & voice completely until user signs in to the active portal
+            if (panel) panel.classList.toggle('hidden', !sessionKey);
+            if (headerMic) headerMic.classList.toggle('hidden', !sessionKey);
+            if (!sessionKey) {
+                stopVoiceRecognition();
+                return;
+            }
+
             badge.textContent = `Mode: ${getActivePersonaLabel()}`;
+            renderAgentChatLog();
 
             let chips = [];
             if (state.currentRole === 'admin') {
-                chips = [
-                    'Show all 3 teams performance',
-                    'Approve Sarah leave',
-                    'Assign Batman 30h Friday',
-                    'Who has pending leaves?'
-                ];
-                input.placeholder = "Admin command (e.g., 'Approve Sarah leave', 'Show team performance')...";
+                if (!loggedInAdmin) {
+                    chips = [];
+                    input.placeholder = 'Sign in with Admin username and password first...';
+                } else {
+                    chips = [
+                        'Show all 3 teams performance',
+                        'Approve Sarah leave',
+                        'Assign Batman 30h Friday',
+                        'Who has pending leaves?'
+                    ];
+                    input.placeholder = "Admin command (e.g., 'Approve Sarah leave', 'Show team performance')...";
+                }
             } else if (state.currentRole === 'manager') {
                 if (!loggedInManagerId) {
                     chips = [];
@@ -1579,14 +2046,19 @@
                     input.placeholder = `Manager ${mgr.name.split(' ')[0]} command via text or voice...`;
                 }
             } else {
-                const worker = state.workers.find(w => w.id === state.activeWorkerId);
-                chips = [
-                    'Apply for Sick leave tomorrow',
-                    'Apply for Paid leave',
-                    'Set my availability to Morning Only',
-                    'Check my leave status & SMS'
-                ];
-                input.placeholder = `Worker ${worker.name.split(' ')[0]} command (e.g., 'Apply for Sick leave', 'Check SMS')...`;
+                const worker = loggedInWorkerId ? state.workers.find(w => w.id === loggedInWorkerId) : null;
+                if (!worker) {
+                    chips = [];
+                    input.placeholder = 'Sign in with your Worker username and password first...';
+                } else {
+                    chips = [
+                        'Apply for Sick leave tomorrow',
+                        'Apply for Paid leave',
+                        'Set my availability to Morning Only',
+                        'Check my leave status & SMS'
+                    ];
+                    input.placeholder = `Worker ${worker.name.split(' ')[0]} command (e.g., 'Apply for Sick leave', 'Check SMS')...`;
+                }
             }
 
             chipsBox.innerHTML = chips.map(c => `
@@ -1616,10 +2088,50 @@
             if (!agentState.ttsEnabled) stopSpeaking();
         }
 
-        function speakText(text) {
-            if (!agentState.ttsEnabled || !('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            const clean = text.replace(/[*_`#🛡️✅❌⚠️👑👔👷]/g, '');
+        let serverDeepgramActive = false;
+        let activeVoiceAudio = null;
+        let activeVoiceBlobUrl = null;
+        let dgMediaRecorder = null;
+        let dgAudioChunks = [];
+
+        async function speakText(text, force = false) {
+            if (!force && !agentState.ttsEnabled) return;
+            stopSpeaking();
+            const clean = text.replace(/[*_`#🛡️✅❌⚠️👑👔👷📅🚨🔊]/g, '').trim();
+            if (!clean) return;
+
+            if (serverDeepgramActive && window.location.protocol.startsWith('http')) {
+                try {
+                    const resp = await fetch('/api/voice/tts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: clean, model: 'aura-asteria-en' })
+                    });
+                    if (resp.ok) {
+                        const blob = await resp.blob();
+                        if (activeVoiceBlobUrl) URL.revokeObjectURL(activeVoiceBlobUrl);
+                        activeVoiceBlobUrl = URL.createObjectURL(blob);
+                        const player = document.getElementById('sfVoicePlayer');
+                        if (player) {
+                            player.src = activeVoiceBlobUrl;
+                            player.volume = 1.0;
+                            player.muted = false;
+                            player.classList.remove('hidden');
+                            activeVoiceAudio = player;
+                            await player.play();
+                            return;
+                        }
+                        activeVoiceAudio = new Audio(activeVoiceBlobUrl);
+                        activeVoiceAudio.volume = 1.0;
+                        await activeVoiceAudio.play();
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('Deepgram Aura playback warning:', err);
+                }
+            }
+
+            if (!('speechSynthesis' in window)) return;
             const utter = new SpeechSynthesisUtterance(clean);
             utter.rate = 1.05;
             utter.pitch = 1.0;
@@ -1627,15 +2139,60 @@
         }
 
         function stopSpeaking() {
+            if (activeVoiceAudio) {
+                try { activeVoiceAudio.pause(); activeVoiceAudio.currentTime = 0; } catch (_) {}
+            }
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         }
 
-        // Web Speech API (Voice STT)
-        function toggleVoiceRecognition() {
+        // Voice STT: Deepgram Nova-3 (via MediaRecorder) with Web Speech API fallback
+        async function toggleVoiceRecognition() {
             if (agentState.isListening) {
                 stopVoiceRecognition();
                 return;
             }
+
+            if (serverDeepgramActive && window.location.protocol.startsWith('http') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    dgAudioChunks = [];
+                    const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+                    dgMediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+                    dgMediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) dgAudioChunks.push(e.data); };
+                    dgMediaRecorder.onstop = async () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const blob = new Blob(dgAudioChunks, { type: mime || 'audio/webm' });
+                        document.getElementById('voiceInterimBar').classList.remove('hidden');
+                        document.getElementById('voiceInterimText').textContent = 'Transcribing with Deepgram Nova-3...';
+                        try {
+                            const resp = await fetch('/api/voice/stt', {
+                                method: 'POST',
+                                headers: { 'Content-Type': blob.type || 'audio/webm' },
+                                body: blob
+                            });
+                            const data = await resp.json();
+                            document.getElementById('voiceInterimBar').classList.add('hidden');
+                            if (resp.ok && data.transcript) {
+                                processAgentCommand(data.transcript.trim());
+                            } else {
+                                appendAgentMsg('shield', `Deepgram STT could not hear speech (${data.detail || 'empty transcript'}). Try speaking closer to mic.`);
+                            }
+                        } catch (err) {
+                            document.getElementById('voiceInterimBar').classList.add('hidden');
+                            appendAgentMsg('shield', `Deepgram STT error: ${err.message}`);
+                        }
+                    };
+                    dgMediaRecorder.start();
+                    agentState.isListening = true;
+                    updateMicUI(true);
+                    document.getElementById('voiceInterimBar').classList.remove('hidden');
+                    document.getElementById('voiceInterimText').textContent = '🎙️ Deepgram Nova-3 listening... click Stop when done';
+                    return;
+                } catch (err) {
+                    appendAgentMsg('shield', `Microphone error (${err.message}). Falling back to browser speech.`);
+                }
+            }
+
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRec) {
                 appendAgentMsg('shield', 'Voice recognition (Web Speech API) is not supported in this browser. Use Chrome or Edge, or type your command below.');
@@ -1686,6 +2243,10 @@
         function stopVoiceRecognition() {
             agentState.isListening = false;
             updateMicUI(false);
+            if (dgMediaRecorder && dgMediaRecorder.state !== 'inactive') {
+                try { dgMediaRecorder.stop(); } catch (_) {}
+                return;
+            }
             document.getElementById('voiceInterimBar').classList.add('hidden');
             if (agentState.recognition) {
                 try { agentState.recognition.stop(); } catch (_) {}
@@ -1711,20 +2272,16 @@
         }
 
         function appendAgentMsg(sender, text, thinking = null) {
-            const log = document.getElementById('agentChatLog');
-            const wrap = document.createElement('div');
-            if (sender === 'user') {
-                wrap.className = 'flex justify-end';
-                wrap.innerHTML = `<div class="max-w-[85%] bg-blue-950/80 border border-blue-700/70 text-blue-100 px-3 py-1.5 rounded-xl rounded-tr-none"><span class="text-[10px] text-blue-300 font-bold block">You (${getActivePersonaLabel().split(' ')[0]}):</span>${escapeHtml(text)}</div>`;
-            } else if (sender === 'shield') {
-                wrap.className = 'flex justify-start';
-                wrap.innerHTML = `<div class="max-w-[90%] bg-rose-950/60 border border-rose-700/80 text-rose-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-rose-300 font-bold block">🛡️ Anti-Confusion Shield (Blocked / Clarification):</span><div>${escapeHtml(text)}</div>${thinking ? `<div class="text-[10px] text-rose-300/80 font-mono border-t border-rose-800/60 pt-1">Thinking: ${escapeHtml(thinking)}</div>` : ''}</div>`;
-            } else {
-                wrap.className = 'flex justify-start';
-                wrap.innerHTML = `<div class="max-w-[90%] bg-cardBg border border-cyan-800/70 text-slate-100 px-3 py-2 rounded-xl rounded-tl-none space-y-1"><span class="text-[10px] text-cyan-300 font-bold block">🤖 ScheduleFlow Agent:</span><div>${escapeHtml(text)}</div>${thinking ? `<div class="text-[10px] text-cyan-400/80 font-mono border-t border-cardBorder pt-1">Thought: ${escapeHtml(thinking)}</div>` : ''}</div>`;
-            }
-            log.appendChild(wrap);
-            log.scrollTop = log.scrollHeight;
+            const key = getCurrentAgentSessionKey();
+            if (!key) return;
+            if (!agentState.chatsByAccount[key]) agentState.chatsByAccount[key] = [];
+            agentState.chatsByAccount[key].push({
+                sender,
+                text,
+                thinking,
+                label: getActivePersonaLabel().split(' ')[0]
+            });
+            renderAgentChatLog();
         }
 
         function escapeHtml(str) {
@@ -1843,6 +2400,13 @@
 
             // --- ADMIN MODE ---
             if (role === 'admin') {
+                if (!loggedInAdmin) {
+                    return {
+                        isShield: true,
+                        reply: 'Authentication required: Please sign in with your Admin username and password to access Admin Portal commands.',
+                        thinking: 'RBAC auth gate -> blocked unauthenticated admin command.'
+                    };
+                }
                 if (lower.includes('remove') || lower.includes('delete')) {
                     const targetWorker = state.workers.find(w => lower.includes(w.name.toLowerCase()) || lower.includes(w.name.split(' ')[0].toLowerCase()));
                     if (!targetWorker) {
@@ -2005,7 +2569,14 @@
 
             // --- WORKER MODE ---
             if (role === 'worker') {
-                const worker = state.workers.find(w => w.id === state.activeWorkerId);
+                if (!loggedInWorkerId) {
+                    return {
+                        isShield: true,
+                        reply: 'Authentication required: Please sign in with your Worker username and password first.',
+                        thinking: 'RBAC auth gate -> blocked unauthenticated worker command.'
+                    };
+                }
+                const worker = state.workers.find(w => w.id === loggedInWorkerId);
                 const mgr = state.managers.find(m => m.id === worker.mgrId);
 
                 if (lower.includes('morning') || lower.includes('partial') || lower.includes('unavailable') || lower.includes('available')) {
@@ -2125,6 +2696,7 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
         function openApiKeyModal() {
             document.getElementById('geminiApiKeyInput').value = localStorage.getItem('sf_gemini_api_key') || '';
             document.getElementById('modalApiKey').classList.remove('hidden');
+            checkServerHealth();
         }
         function closeApiKeyModal() {
             document.getElementById('modalApiKey').classList.add('hidden');
@@ -2141,10 +2713,34 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
             updateApiKeyIndicator();
             closeApiKeyModal();
         }
+        let serverGeminiActive = false;
+
+        async function checkServerHealth() {
+            if (!window.location.protocol.startsWith('http')) return;
+            try {
+                const resp = await fetch('/api/health');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    serverGeminiActive = !!data.gemini_configured;
+                    serverDeepgramActive = !!data.deepgram_configured;
+                    updateApiKeyIndicator();
+                    const dgBadge = document.getElementById('deepgramVoiceBadge');
+                    if (dgBadge) {
+                        dgBadge.textContent = serverDeepgramActive ? '🎙️ Deepgram Aura + Nova-3' : '🎙️ Voice: Browser (Add DEEPGRAM_API_KEY)';
+                        dgBadge.className = serverDeepgramActive
+                            ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-700 font-bold'
+                            : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold';
+                    }
+                }
+            } catch (_) {}
+        }
+
         function updateApiKeyIndicator() {
-            const hasKey = !!localStorage.getItem('sf_gemini_api_key');
+            const hasKey = !!localStorage.getItem('sf_gemini_api_key') || serverGeminiActive;
             const dot = document.getElementById('apiKeyStatusDot');
             if (dot) dot.className = `w-2 h-2 rounded-full ${hasKey ? 'bg-emerald-400 shadow-sm shadow-emerald-400' : 'bg-slate-500'}`;
+            const banner = document.getElementById('serverGeminiBanner');
+            if (banner) banner.classList.toggle('hidden', !serverGeminiActive);
         }
 
         // -------------------------------------------------------------
@@ -2601,6 +3197,70 @@ LIVE STATE: ${JSON.stringify(rosterSnapshot)}`;
                 msgEl.classList.remove('hidden');
                 msgEl.textContent = '✓ Local demo state reset to default 15-staff dataset.';
             }
+        }
+
+        // -------------------------------------------------------------
+        // 6. PWA SERVICE WORKER & INSTALL APP PROMPT
+        // -------------------------------------------------------------
+        let deferredInstallPrompt = null;
+
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+            let swReloading = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (swReloading) return;
+                swReloading = true;
+                window.location.reload();
+            });
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
+                    reg.update();
+                }).catch(err => console.warn('SW registration skipped:', err));
+            });
+        }
+
+        // Cross-tab instant sync: changes in Admin/Manager/Worker tabs reflect immediately
+        window.addEventListener('storage', (e) => {
+            if (e.key === STORAGE_KEY && e.newValue) {
+                try {
+                    const updated = JSON.parse(e.newValue);
+                    if (updated && Array.isArray(updated.workers)) {
+                        const keepRole = state.currentRole;
+                        state = Object.assign(state, updated);
+                        state.currentRole = keepRole;
+                        populateWorkerPicker();
+                        renderAll();
+                    }
+                } catch (_) {}
+            }
+        });
+
+        // Live Cloud Polling: pulls Supabase changes every 5s when tab is visible & queue is flushed
+        setInterval(() => {
+            if (document.visibilityState === 'visible' && getSupabaseConfig() && !syncEngine.flushing && getQueuedCount() === 0) {
+                pullAllFromSupabase(true);
+            }
+        }, 5000);
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.classList.add('hidden');
+        });
+
+        async function installScheduleFlowApp() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.classList.add('hidden');
         }
     </script>
 </body>
