@@ -432,6 +432,9 @@
                 </div>
             </div>
 
+            <!-- Admin: People Availability (Available vs Not Available) & Mon-Fri Shift Assigner -->
+            <div id="adminShiftAssignPanel"></div>
+
             <!-- Live Dataset & Supabase Sync Audit Log -->
             <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-cardBorder">
@@ -600,6 +603,9 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Manager: Team Availability (Available vs Not Available) & Mon-Fri Shift Assigner -->
+            <div id="mgrShiftAssignPanel"></div>
 
             <!-- Natural Language ScheduleFlow Solver Dispatch (For this Team) -->
             <div class="bg-cardBg border border-cardBorder rounded-xl p-5 shadow-lg space-y-3">
@@ -1026,7 +1032,8 @@
 
             auditLogs: [
                 { id: 'aud_0', actor: 'System', action: 'DATASET_LOADED', target: 'Dynamic_Workflow_Scheduling_Dataset.csv', details: 'Initialized 3 Managers, 12 Workers across Cloud/Edge/Hybrid nodes (1-5).', time: 'Startup' }
-            ]
+            ],
+            shiftAssignments: []
         };
 
         function loadPersistentState() {
@@ -1400,6 +1407,8 @@
                 teamsContainer.appendChild(card);
             });
 
+            renderShiftAssignerPanel('adminShiftAssignPanel', state.workers, 'Admin (Enterprise Control)', 'admin');
+
             // Render Audit Logs
             const auditEl = document.getElementById('adminAuditLogList');
             const auditBadge = document.getElementById('auditSyncBadge');
@@ -1604,6 +1613,8 @@
                 `;
                 rosterContainer.appendChild(item);
             });
+
+            renderShiftAssignerPanel('mgrShiftAssignPanel', myWorkers, `Manager ${currentMgr.name} (${currentMgr.teamName})`, 'mgr');
         }
 
         // Manager Action: Update Own Availability
@@ -1966,6 +1977,264 @@
             mgr_leave: 'Hello Manager from ScheduleFlow Admin. Your leave request has been approved and backup team coverage is scheduled.',
             urgent_gap: 'Urgent alert from ScheduleFlow Solver. A shift gap opened on Team Alpha for Friday Evening. Press 1 to claim this shift or 2 to decline.'
         };
+
+        function renderShiftAssignerPanel(containerId, scopeWorkers, actorLabel, prefix) {
+            const box = document.getElementById(containerId);
+            if (!box) return;
+            if (!state.shiftAssignments) state.shiftAssignments = [];
+
+            const available = scopeWorkers.filter(w => w.availability === 'Available');
+            const notAvailable = scopeWorkers.filter(w => w.availability !== 'Available');
+            const scopeIds = new Set(scopeWorkers.map(w => w.id));
+            const recentShifts = state.shiftAssignments.filter(s => scopeIds.has(s.workerId)).slice(0, 8);
+
+            const availHtml = available.length
+                ? available.map(w => `
+                    <div class="p-2.5 rounded-lg bg-emerald-950/35 border border-emerald-800/60 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white truncate">${escapeHtml(w.name)} <span class="text-[10px] font-normal text-emerald-300">(${escapeHtml(w.teamId.toUpperCase())})</span></p>
+                            <p class="text-[10px] text-slate-400 truncate">${escapeHtml(w.role)} · <span class="font-mono text-cyan-300">${escapeHtml(w.phone)}</span></p>
+                        </div>
+                        <button type="button" onclick="selectWorkerForShift('${prefix}', '${w.id}')" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-[10px] font-bold text-white shrink-0 transition">Select</button>
+                    </div>`).join('')
+                : '<p class="text-xs text-slate-500 italic p-2">No workers currently available.</p>';
+
+            const unavailHtml = notAvailable.length
+                ? notAvailable.map(w => `
+                    <div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-800/60 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-rose-100 truncate">${escapeHtml(w.name)} <span class="text-[10px] font-normal text-rose-300">(${escapeHtml(w.teamId.toUpperCase())})</span></p>
+                            <p class="text-[10px] text-slate-400 truncate">${escapeHtml(w.role)} · <span class="font-mono">${escapeHtml(w.phone)}</span></p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-rose-900/90 text-rose-200 text-[10px] font-bold shrink-0">${escapeHtml(w.availability)}</span>
+                    </div>`).join('')
+                : '<p class="text-xs text-emerald-400/80 italic p-2">Everyone is currently available!</p>';
+
+            const workerOpts = [
+                ...available.map(w => `<option value="${w.id}">🟢 ${escapeHtml(w.name)} (${escapeHtml(w.role)}) — ${escapeHtml(w.phone)}</option>`),
+                ...notAvailable.map(w => `<option value="${w.id}">🔴 ${escapeHtml(w.name)} [${escapeHtml(w.availability)}] — ${escapeHtml(w.phone)}</option>`)
+            ].join('');
+
+            const shiftsHtml = recentShifts.length
+                ? recentShifts.map(s => `
+                    <tr class="border-t border-cardBorder/60">
+                        <td class="py-1.5 px-2 text-white font-semibold">${escapeHtml(s.workerName)}</td>
+                        <td class="py-1.5 px-2 text-cyan-300 font-mono">${escapeHtml(s.days)}</td>
+                        <td class="py-1.5 px-2 text-amber-300 font-mono">${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)}</td>
+                        <td class="py-1.5 px-2 text-slate-200">${escapeHtml(s.workTitle)}</td>
+                        <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-200 text-[10px] font-bold">${escapeHtml(s.channel.toUpperCase())}</span></td>
+                        <td class="py-1.5 px-2 text-[10px] text-emerald-300">${escapeHtml(s.dispatchStatus)}</td>
+                    </tr>`).join('')
+                : '<tr><td colspan="6" class="py-3 text-center text-slate-500 text-xs">No Mon–Fri shifts assigned yet. Pick a worker above to assign & notify via SMS / IVR Call.</td></tr>';
+
+            box.innerHTML = `
+                <div class="bg-cardBg border border-cyan-800/60 rounded-xl p-5 shadow-lg space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-cardBorder">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <span>📅</span> People Availability & Mon–Fri Shift Assigner (SMS / IVR Call)
+                            </h3>
+                            <p class="text-xs text-slate-400">See who is available vs not available, assign any Mon–Fri shift & time, and notify the worker immediately via SMS or IVR Call.</p>
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] font-bold">
+                            <span class="px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700">🟢 ${available.length} Available</span>
+                            <span class="px-2.5 py-1 rounded-full bg-rose-950 text-rose-300 border border-rose-700">🔴 ${notAvailable.length} Not Available</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <!-- Left: Available vs Not Available Lists -->
+                        <div class="space-y-4">
+                            <div class="space-y-2">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">🟢 Available People (${available.length})</h4>
+                                <div class="space-y-1.5 max-h-44 overflow-y-auto pr-1">${availHtml}</div>
+                            </div>
+                            <div class="space-y-2">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-rose-300">🔴 Not Available People (${notAvailable.length})</h4>
+                                <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">${unavailHtml}</div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Mon-Fri Any-Time Shift Assigner + Live Notification -->
+                        <div class="bg-darkBg/80 border border-cardBorder rounded-xl p-4 space-y-3">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Assign Mon–Fri Shift & Notify Worker</h4>
+
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">Choose Worker</label>
+                                <select id="${prefix}ShiftWorker" class="w-full bg-cardBg border border-cardBorder rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                                    ${workerOpts}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">Select Days (Mon – Fri)</label>
+                                <div class="grid grid-cols-5 gap-1.5 text-center">
+                                    ${['Mon','Tue','Wed','Thu','Fri'].map(d => `
+                                        <label class="cursor-pointer bg-cardBg border border-cardBorder hover:border-cyan-500 rounded-lg py-1.5 px-1 flex items-center justify-center gap-1 text-xs font-bold text-slate-200">
+                                            <input type="checkbox" name="${prefix}ShiftDays" value="${d}" checked class="accent-cyan-500">
+                                            <span>${d}</span>
+                                        </label>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[11px] text-slate-400 mb-1">Start Time</label>
+                                    <input id="${prefix}ShiftStart" type="time" value="09:00" class="w-full bg-cardBg border border-cardBorder rounded-lg px-3 py-1.5 text-xs text-white font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] text-slate-400 mb-1">End Time</label>
+                                    <input id="${prefix}ShiftEnd" type="time" value="17:00" class="w-full bg-cardBg border border-cardBorder rounded-lg px-3 py-1.5 text-xs text-white font-mono">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="setShiftPresetTime('${prefix}','08:00','16:00')" class="px-2 py-0.5 rounded bg-cardBg hover:bg-cyan-950 border border-cardBorder text-[10px] text-slate-300">Morning 08–16</button>
+                                <button type="button" onclick="setShiftPresetTime('${prefix}','09:00','17:00')" class="px-2 py-0.5 rounded bg-cardBg hover:bg-cyan-950 border border-cardBorder text-[10px] text-slate-300">Day 09–17</button>
+                                <button type="button" onclick="setShiftPresetTime('${prefix}','16:00','00:00')" class="px-2 py-0.5 rounded bg-cardBg hover:bg-cyan-950 border border-cardBorder text-[10px] text-slate-300">Evening 16–00</button>
+                                <button type="button" onclick="setShiftPresetTime('${prefix}','00:00','08:00')" class="px-2 py-0.5 rounded bg-cardBg hover:bg-cyan-950 border border-cardBorder text-[10px] text-slate-300">Night 00–08</button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[11px] text-slate-400 mb-1">Work / Shift Description</label>
+                                    <input id="${prefix}ShiftWork" type="text" value="Operations & Workflow Shift" class="w-full bg-cardBg border border-cardBorder rounded-lg px-3 py-1.5 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] text-slate-400 mb-1">Notify Worker Via</label>
+                                    <select id="${prefix}ShiftChannel" class="w-full bg-cardBg border border-cardBorder rounded-lg px-3 py-1.5 text-xs text-cyan-200 font-semibold">
+                                        <option value="call">📞 Live IVR Phone Call</option>
+                                        <option value="sms">📩 SMS Notification</option>
+                                        <option value="both">📩 + 📞 Both SMS & IVR Call</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button type="button" onclick="assignMonFriShiftAndNotify('${prefix}', '${actorLabel.replace(/'/g, "\\'")}')" class="w-full py-2.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:opacity-90 text-white font-bold text-xs shadow-lg transition">
+                                🚀 Assign Shift & Notify Worker Live
+                            </button>
+                            <div id="${prefix}ShiftStatusBox" class="hidden text-[11px] p-2.5 rounded-lg bg-cardBg border border-cardBorder font-mono"></div>
+                        </div>
+                    </div>
+
+                    <!-- Assigned Mon-Fri Shifts Log -->
+                    <div class="overflow-x-auto bg-darkBg/60 border border-cardBorder rounded-lg">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-cardBg/80 text-slate-400 text-[10px] uppercase">
+                                <tr>
+                                    <th class="py-2 px-2">Worker</th>
+                                    <th class="py-2 px-2">Days</th>
+                                    <th class="py-2 px-2">Time</th>
+                                    <th class="py-2 px-2">Work</th>
+                                    <th class="py-2 px-2">Channel</th>
+                                    <th class="py-2 px-2">Live Notification</th>
+                                </tr>
+                            </thead>
+                            <tbody>${shiftsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectWorkerForShift(prefix, workerId) {
+            const sel = document.getElementById(`${prefix}ShiftWorker`);
+            if (sel) {
+                sel.value = workerId;
+                sel.focus();
+            }
+        }
+
+        function setShiftPresetTime(prefix, start, end) {
+            const s = document.getElementById(`${prefix}ShiftStart`);
+            const e = document.getElementById(`${prefix}ShiftEnd`);
+            if (s) s.value = start;
+            if (e) e.value = end;
+        }
+
+        async function assignMonFriShiftAndNotify(prefix, actorLabel) {
+            unlockAudioPlayback();
+            const workerId = document.getElementById(`${prefix}ShiftWorker`)?.value;
+            const days = Array.from(document.querySelectorAll(`input[name="${prefix}ShiftDays"]:checked`)).map(cb => cb.value);
+            const startTime = document.getElementById(`${prefix}ShiftStart`)?.value || '09:00';
+            const endTime = document.getElementById(`${prefix}ShiftEnd`)?.value || '17:00';
+            const workTitle = (document.getElementById(`${prefix}ShiftWork`)?.value || 'Operations Shift').trim();
+            const channel = document.getElementById(`${prefix}ShiftChannel`)?.value || 'call';
+            const statusBox = document.getElementById(`${prefix}ShiftStatusBox`);
+
+            const worker = state.workers.find(w => w.id === workerId);
+            if (!worker || !days.length) {
+                if (statusBox) {
+                    statusBox.classList.remove('hidden');
+                    statusBox.innerHTML = '<span class="text-rose-300">Select a worker and at least 1 day (Mon–Fri).</span>';
+                }
+                return;
+            }
+
+            const daysLabel = days.length === 5 ? 'Monday to Friday' : days.join(', ');
+            const message = `Hello ${worker.name}, ${actorLabel} has assigned you to ${workTitle} on ${daysLabel} from ${startTime} to ${endTime}. Press 1 or say yes to accept, or press 2 to decline.`;
+
+            if (statusBox) {
+                statusBox.classList.remove('hidden');
+                statusBox.innerHTML = `<span class="text-cyan-300">Dispatching ${channel.toUpperCase()} to ${escapeHtml(worker.name)} (${escapeHtml(worker.phone)})...</span>`;
+            }
+
+            let statusHtml = '';
+            let dispatchSummary = 'Logged';
+            try {
+                const resp = await fetch('/api/dispatch/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phones: [worker.phone], channel, message })
+                });
+                const data = await resp.json();
+                dispatchSummary = (data.results || []).map(r => {
+                    if (r.status === 'FAILED') {
+                        const m = (r.error || '').match(/"message":"([^"]+)"/);
+                        return `${r.channel}: FAILED (${m ? m[1] : 'Trial limit'})`;
+                    }
+                    return `${r.channel}: ${r.status}${r.sid ? ' (' + r.sid.slice(0, 10) + '...)' : ''}`;
+                }).join(' | ') || 'Dispatched';
+
+                statusHtml = (data.results || []).map(r => {
+                    if (r.status === 'FAILED') {
+                        const m = (r.error || '').match(/"message":"([^"]+)"/);
+                        return `<div class="text-rose-300">✗ ${escapeHtml(worker.name)} (${r.channel}): ${escapeHtml(m ? m[1] : r.error)}</div>`;
+                    }
+                    return `<div class="text-emerald-300">✓ ${escapeHtml(worker.name)} (${escapeHtml(worker.phone)}) · ${r.channel} ${escapeHtml(r.status)}${r.sid ? ' · SID ' + escapeHtml(r.sid) : ''}</div>`;
+                }).join('');
+            } catch (err) {
+                dispatchSummary = `Local log (${err.message})`;
+                statusHtml = `<span class="text-amber-300">Shift saved locally (${escapeHtml(err.message)}).</span>`;
+            }
+
+            if (!state.shiftAssignments) state.shiftAssignments = [];
+            state.shiftAssignments.unshift({
+                id: 'sh_' + Date.now(),
+                workerId: worker.id,
+                workerName: worker.name,
+                phone: worker.phone,
+                days: days.join(', '),
+                startTime,
+                endTime,
+                workTitle,
+                channel,
+                assignedBy: actorLabel,
+                dispatchStatus: dispatchSummary
+            });
+
+            addMessage(`${worker.name} (${worker.phone})`, `[SHIFT ASSIGNED · ${channel.toUpperCase()}] ${workTitle} (${daysLabel}, ${startTime}–${endTime}) by ${actorLabel}.`);
+            logAuditEvent(actorLabel, 'SHIFT_ASSIGNED_NOTIFIED', worker.id, `Assigned ${worker.name} to ${workTitle} (${daysLabel} ${startTime}–${endTime}) via ${channel.toUpperCase()}.`);
+            saveState();
+            renderAll();
+
+            const freshStatusBox = document.getElementById(`${prefix}ShiftStatusBox`);
+            if (freshStatusBox && statusHtml) {
+                freshStatusBox.classList.remove('hidden');
+                freshStatusBox.innerHTML = statusHtml;
+            }
+        }
 
         function applyDispatchDialogPreset() {
             const key = document.getElementById('dispatchDialogPreset').value;
