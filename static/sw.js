@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scheduleflow-pwa-v3';
+const CACHE_NAME = 'scheduleflow-pwa-v4';
 const APP_SHELL = [
   '/manifest.json',
   '/icons/icon-192.png',
@@ -21,13 +21,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Always load HTML (/), API (/api/*), and Supabase live from network — never serve stale UI
+  // NEVER intercept cross-origin CDNs (Tailwind, Google Fonts, Supabase) or HTML/API/backdrops
   if (
+    url.origin !== self.location.origin ||
     event.request.method !== 'GET' ||
     url.pathname === '/' ||
     url.pathname.endsWith('.html') ||
     url.pathname.startsWith('/api/') ||
-    url.hostname.includes('supabase')
+    url.pathname.startsWith('/bg-')
   ) {
     return;
   }
