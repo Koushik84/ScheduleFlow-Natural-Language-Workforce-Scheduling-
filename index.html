@@ -53,22 +53,28 @@
         body {
             background-color: var(--aura-bg);
             background-image:
-                linear-gradient(180deg, rgba(6, 9, 19, 0.56) 0%, rgba(6, 9, 19, 0.68) 60%, rgba(6, 9, 19, 0.82) 100%),
+                linear-gradient(180deg, rgba(6, 9, 19, 0.38) 0%, rgba(6, 9, 19, 0.54) 55%, rgba(6, 9, 19, 0.72) 100%),
                 url('/bg-aura.jpg');
             background-size: cover;
             background-position: center center;
             background-repeat: no-repeat;
             background-attachment: fixed;
             font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+            transition: background-image 0.4s ease;
+        }
+        body.theme-aurora {
+            background-image:
+                linear-gradient(180deg, rgba(6, 9, 19, 0.35) 0%, rgba(6, 9, 19, 0.52) 55%, rgba(6, 9, 19, 0.72) 100%),
+                url('/bg-aurora.jpg');
         }
         h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -0.02em; }
         .font-mono, td, th { font-variant-numeric: tabular-nums; }
         /* Frosted Aura Surface Polish across all cards */
         .bg-cardBg {
-            background-color: rgba(14, 21, 38, 0.72) !important;
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+            background-color: rgba(11, 17, 32, 0.62) !important;
+            backdrop-filter: blur(20px) saturate(140%);
+            -webkit-backdrop-filter: blur(20px) saturate(140%);
+            box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
         }
         .border-cardBorder { border-color: rgba(148, 163, 184, 0.14) !important; }
         button { transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease; }
@@ -271,6 +277,7 @@
                 </div>
 
                 <div class="flex items-center gap-2">
+                    <button id="btnBackdropTheme" onclick="toggleBackdropTheme()" title="Switch 3D Aura Wallpaper" class="px-2.5 py-1 rounded-lg bg-darkBg/70 border border-white/15 text-[11px] font-semibold text-cyan-200 hover:border-cyan-400 transition">🎨 Aura</button>
                     <button id="btnToggleTTS" onclick="toggleTTS()" class="px-2.5 py-1 rounded-lg bg-darkBg border border-cardBorder text-[11px] font-semibold text-emerald-400 hover:border-emerald-500 transition flex items-center gap-1">
                         <span id="ttsIcon">🔊</span> <span id="ttsLabel">Auto-Speak: ON</span>
                     </button>
@@ -2614,6 +2621,18 @@
             document.getElementById('agentTextInput').value = text;
             handleAgentSubmit(new Event('submit'));
         }
+
+        function toggleBackdropTheme() {
+            const isAurora = document.body.classList.toggle('theme-aurora');
+            localStorage.setItem('sf_bg_theme', isAurora ? 'aurora' : 'aura');
+            const btn = document.getElementById('btnBackdropTheme');
+            if (btn) btn.textContent = isAurora ? '🎨 Aurora' : '🎨 Liquid 3D';
+        }
+        (function initBackdropTheme() {
+            if (localStorage.getItem('sf_bg_theme') === 'aurora') {
+                document.body.classList.add('theme-aurora');
+            }
+        })();
 
         function toggleAgentCollapse() {
             agentState.collapsed = !agentState.collapsed;

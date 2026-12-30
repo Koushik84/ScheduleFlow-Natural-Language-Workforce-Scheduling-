@@ -101,8 +101,14 @@ def serve_icon(icon_name: str) -> FileResponse:
 
 @app.get("/bg-aura.jpg")
 def serve_aura_backdrop() -> FileResponse:
-    """Serve high-res Aura neural backdrop image."""
-    return FileResponse(STATIC_DIR / "bg-aura.jpg", media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+    """Serve studio 3D liquid glass Aura backdrop."""
+    return FileResponse(STATIC_DIR / "bg-aura.jpg", media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/bg-aurora.jpg")
+def serve_aurora_backdrop() -> FileResponse:
+    """Serve studio 3D neon Aurora backdrop."""
+    return FileResponse(STATIC_DIR / "bg-aurora.jpg", media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/health")
