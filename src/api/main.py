@@ -99,6 +99,12 @@ def serve_icon(icon_name: str) -> FileResponse:
     return FileResponse(STATIC_DIR / "icons" / safe_name, media_type="image/png")
 
 
+@app.get("/bg-aura.jpg")
+def serve_aura_backdrop() -> FileResponse:
+    """Serve high-res Aura neural backdrop image."""
+    return FileResponse(STATIC_DIR / "bg-aura.jpg", media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
     return {
