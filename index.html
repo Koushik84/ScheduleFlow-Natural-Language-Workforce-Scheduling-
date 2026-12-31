@@ -2335,7 +2335,7 @@
             });
 
             addMessage(`${worker.name} (${worker.phone})`, `[SHIFT ASSIGNED · ${channel.toUpperCase()}] ${workTitle} (${daysLabel}, ${startTime}–${endTime}) by ${actorLabel}.`);
-            logAuditEvent(actorLabel, 'SHIFT_ASSIGNED_NOTIFIED', worker.id, `Assigned ${worker.name} to ${workTitle} (${daysLabel} ${startTime}–${endTime}) via ${channel.toUpperCase()}.`);
+            recordAudit(actorLabel, 'SHIFT_ASSIGNED_NOTIFIED', worker.id, `Assigned ${worker.name} to ${workTitle} (${daysLabel} ${startTime}–${endTime}) via ${channel.toUpperCase()}.`);
             saveState();
             renderAll();
 
@@ -3090,8 +3090,15 @@
             }
 
             // Step 1b: Voice & Text People Availability (Available vs Not Available) + Live Mon-Fri Shift Assign & SMS/IVR Notify
-            const handledShift = await tryHandleVoiceShiftOrAvailability(userText);
-            if (handledShift) return;
+            try {
+                const handledShift = await tryHandleVoiceShiftOrAvailability(userText);
+                if (handledShift) return;
+            } catch (err) {
+                console.error('Shift agent error:', err);
+                setAiVoiceStage('idle');
+                appendAgentMsg('shield', `Could not complete shift command (${err.message}). Please try again.`);
+                return;
+            }
 
             // Step 2: If Gemini API key is configured, invoke Gemini 2.5 Flash Thinking Mode
             const apiKey = localStorage.getItem('sf_gemini_api_key');
@@ -3146,6 +3153,12 @@
                 }
                 return { startTime: to24(m[1], m[2], startMer), endTime: to24(m[4], m[5], endMer) };
             }
+            const singleTime = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+            if (singleTime) {
+                const startStr = to24(singleTime[1], singleTime[2], singleTime[3]);
+                const endHr = (parseInt(startStr.slice(0, 2), 10) + 8) % 24;
+                return { startTime: startStr, endTime: `${String(endHr).padStart(2, '0')}:${startStr.slice(3, 5)}` };
+            }
             if (lower.includes('morning')) return { startTime: '08:00', endTime: '16:00' };
             if (lower.includes('afternoon')) return { startTime: '12:00', endTime: '20:00' };
             if (lower.includes('evening')) return { startTime: '16:00', endTime: '00:00' };
@@ -3197,7 +3210,7 @@
             }
 
             // 2. Assign specific worker Mon-Fri (any time) + live SMS / IVR Call notification
-            const isAssignIntent = /\b(assign|schedule|book|put|notify|call|sms|shift)\b/.test(lower);
+            const isAssignIntent = /\b(assign(?:ed|ing)?|schedule(?:d|ing)?|book(?:ed)?|put|notify|call|sms|shift)\b/.test(lower);
             const matchedWorker = scopeWorkers.find(w => {
                 const full = w.name.toLowerCase();
                 const first = full.split(' ')[0];
@@ -3269,7 +3282,7 @@
                 });
 
                 addMessage(`${matchedWorker.name} (${matchedWorker.phone})`, `[AI SHIFT ASSIGNED · ${channel.toUpperCase()}] ${workTitle} (${daysLabel}, ${startTime}–${endTime}) by ${actorLabel}.`);
-                logAuditEvent(actorLabel, 'AI_SHIFT_ASSIGNED_NOTIFIED', matchedWorker.id, `Assigned ${matchedWorker.name} to ${workTitle} (${daysLabel} ${startTime}–${endTime}) via ${channel.toUpperCase()}.`);
+                recordAudit(actorLabel, 'AI_SHIFT_ASSIGNED_NOTIFIED', matchedWorker.id, `Assigned ${matchedWorker.name} to ${workTitle} (${daysLabel} ${startTime}–${endTime}) via ${channel.toUpperCase()}.`);
                 saveState();
                 renderAll();
 
