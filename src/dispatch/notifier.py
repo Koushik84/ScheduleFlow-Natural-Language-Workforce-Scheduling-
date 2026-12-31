@@ -183,7 +183,7 @@ class OutboundDispatcher:
 
         for a in assignments:
             worker = res_map.get(a.resource_id)
-            phone = worker.phone if worker else "+4915565777290"
+            phone = worker.phone if worker else "+4915567881560"
             sms_text = (
                 f"ScheduleFlow SMS: Hi {a.resource_name}, you are assigned {a.day} "
                 f"{a.shift} shift ({a.hours}h). Reply YES to confirm or NO to decline."

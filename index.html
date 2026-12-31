@@ -1101,7 +1101,7 @@
                 <option value="mgr_leave">👔 Manager Leave Approved (Admin)</option>
                 <option value="urgent_gap">🚨 Urgent Shift Replacement (Re-Solve)</option>
             </select>
-            <input id="dispatchTestPhones" type="text" value="+4915567881560, +4915565777290" class="w-full bg-cardBg border border-cardBorder rounded px-2.5 py-1.5 text-[11px] text-white font-mono">
+            <input id="dispatchTestPhones" type="text" value="+4915567881560" class="w-full bg-cardBg border border-cardBorder rounded px-2.5 py-1.5 text-[11px] text-white font-mono">
             <input id="dispatchTestMessage" type="text" value="Hello from ScheduleFlow. Your Friday Evening Shift from 8 PM to 4 AM on Team Alpha is assigned. Press 1 to accept or 2 to decline." class="w-full bg-cardBg border border-cardBorder rounded px-2.5 py-1.5 text-[11px] text-slate-200">
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="triggerDirectDispatchTest('sms')" class="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">📩 Send SMS</button>
@@ -1158,18 +1158,18 @@
             ],
 
             workers: [
-                { id: 'w1', name: 'Alex Morgan', teamId: 'team1', mgrId: 'mgr1', role: 'Senior Cloud Engineer', trust: 0.95, mips: 17744, availability: 'Available', phone: '+4915565777290', assignedNode: 1, env: 'Cloud' },
+                { id: 'w1', name: 'Alex Morgan', teamId: 'team1', mgrId: 'mgr1', role: 'Senior Cloud Engineer', trust: 0.95, mips: 17744, availability: 'Available', phone: '+4915567881560', assignedNode: 1, env: 'Cloud' },
                 { id: 'w2', name: 'Maya Lin', teamId: 'team1', mgrId: 'mgr1', role: 'DevOps Specialist', trust: 0.89, mips: 15548, availability: 'Available', phone: '+4915567881560', assignedNode: 4, env: 'Cloud' },
-                { id: 'w3', name: 'Jordan Hayes', teamId: 'team1', mgrId: 'mgr1', role: 'Backend Reliability', trust: 0.92, mips: 14132, availability: 'Available', phone: '+1 (555) 101-0003', assignedNode: 1, env: 'Cloud' },
-                { id: 'w4', name: 'Chloe Bennett', teamId: 'team1', mgrId: 'mgr1', role: 'Cloud Architect', trust: 0.96, mips: 18006, availability: 'On Leave', phone: '+1 (555) 101-0004', assignedNode: 4, env: 'Cloud' },
-                { id: 'w5', name: 'Liam Davies', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Hardware Tech', trust: 0.88, mips: 12255, availability: 'Available', phone: '+1 (555) 202-0005', assignedNode: 2, env: 'Edge' },
-                { id: 'w6', name: 'Sofia Rodriguez', teamId: 'team2', mgrId: 'mgr2', role: 'Field Operations', trust: 0.85, mips: 11559, availability: 'Available', phone: '+1 (555) 202-0006', assignedNode: 3, env: 'Edge' },
-                { id: 'w7', name: 'Marcus Bell', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Computing Lead', trust: 0.91, mips: 14894, availability: 'Available', phone: '+1 (555) 202-0007', assignedNode: 2, env: 'Edge' },
-                { id: 'w8', name: 'Zoe Adams', teamId: 'team2', mgrId: 'mgr2', role: 'Sensor Integration', trust: 0.84, mips: 10122, availability: 'Available', phone: '+1 (555) 202-0008', assignedNode: 3, env: 'Edge' },
-                { id: 'w9', name: 'Daniel Kim', teamId: 'team3', mgrId: 'mgr3', role: 'Security Compliance', trust: 0.94, mips: 17097, availability: 'Available', phone: '+1 (555) 303-0009', assignedNode: 5, env: 'Hybrid' },
-                { id: 'w10', name: 'Priya Patel', teamId: 'team3', mgrId: 'mgr3', role: 'Hybrid Infrastructure', trust: 0.93, mips: 16500, availability: 'Available', phone: '+1 (555) 303-0010', assignedNode: 5, env: 'Hybrid' },
-                { id: 'w11', name: 'Lucas Scott', teamId: 'team3', mgrId: 'mgr3', role: 'Network Auditor', trust: 0.87, mips: 13543, availability: 'Available', phone: '+1 (555) 303-0011', assignedNode: 5, env: 'Hybrid' },
-                { id: 'w12', name: 'Grace Hopper Jr', teamId: 'team3', mgrId: 'mgr3', role: 'Automation Analyst', trust: 0.97, mips: 19232, availability: 'Available', phone: '+1 (555) 303-0012', assignedNode: 5, env: 'Hybrid' }
+                { id: 'w3', name: 'Jordan Hayes', teamId: 'team1', mgrId: 'mgr1', role: 'Backend Reliability', trust: 0.92, mips: 14132, availability: 'Available', phone: '+4915567881560', assignedNode: 1, env: 'Cloud' },
+                { id: 'w4', name: 'Chloe Bennett', teamId: 'team1', mgrId: 'mgr1', role: 'Cloud Architect', trust: 0.96, mips: 18006, availability: 'On Leave', phone: '+4915567881560', assignedNode: 4, env: 'Cloud' },
+                { id: 'w5', name: 'Liam Davies', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Hardware Tech', trust: 0.88, mips: 12255, availability: 'Available', phone: '+4915567881560', assignedNode: 2, env: 'Edge' },
+                { id: 'w6', name: 'Sofia Rodriguez', teamId: 'team2', mgrId: 'mgr2', role: 'Field Operations', trust: 0.85, mips: 11559, availability: 'Available', phone: '+4915567881560', assignedNode: 3, env: 'Edge' },
+                { id: 'w7', name: 'Marcus Bell', teamId: 'team2', mgrId: 'mgr2', role: 'Edge Computing Lead', trust: 0.91, mips: 14894, availability: 'Available', phone: '+4915567881560', assignedNode: 2, env: 'Edge' },
+                { id: 'w8', name: 'Zoe Adams', teamId: 'team2', mgrId: 'mgr2', role: 'Sensor Integration', trust: 0.84, mips: 10122, availability: 'Available', phone: '+4915567881560', assignedNode: 3, env: 'Edge' },
+                { id: 'w9', name: 'Daniel Kim', teamId: 'team3', mgrId: 'mgr3', role: 'Security Compliance', trust: 0.94, mips: 17097, availability: 'Available', phone: '+4915567881560', assignedNode: 5, env: 'Hybrid' },
+                { id: 'w10', name: 'Priya Patel', teamId: 'team3', mgrId: 'mgr3', role: 'Hybrid Infrastructure', trust: 0.93, mips: 16500, availability: 'Available', phone: '+4915567881560', assignedNode: 5, env: 'Hybrid' },
+                { id: 'w11', name: 'Lucas Scott', teamId: 'team3', mgrId: 'mgr3', role: 'Network Auditor', trust: 0.87, mips: 13543, availability: 'Available', phone: '+4915567881560', assignedNode: 5, env: 'Hybrid' },
+                { id: 'w12', name: 'Grace Hopper Jr', teamId: 'team3', mgrId: 'mgr3', role: 'Automation Analyst', trust: 0.97, mips: 19232, availability: 'Available', phone: '+4915567881560', assignedNode: 5, env: 'Hybrid' }
             ],
 
             managerLeaves: [
@@ -1201,7 +1201,9 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && Array.isArray(parsed.managers) && Array.isArray(parsed.workers)) {
-                        return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+                        const merged = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+                        merged.workers.forEach(w => { w.phone = '+4915567881560'; });
+                        return merged;
                     }
                 }
             } catch (_) {}

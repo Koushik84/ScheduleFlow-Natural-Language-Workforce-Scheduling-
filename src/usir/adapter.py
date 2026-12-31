@@ -16,18 +16,18 @@ CSV_PATH = BASE_DIR / "Dynamic_Workflow_Scheduling_Dataset.csv"
 ENV_PATH = BASE_DIR / ".env"
 
 DEFAULT_ROSTER: List[Dict[str, Any]] = [
-    {"id": "w1", "name": "Alex Morgan", "team_id": "team1", "mgr_id": "mgr1", "role": "Senior Cloud Engineer", "trust_score": 0.95, "mips": 17744, "availability": "Available", "phone": "+4915565777290", "assigned_node": 1, "env": "Cloud"},
+    {"id": "w1", "name": "Alex Morgan", "team_id": "team1", "mgr_id": "mgr1", "role": "Senior Cloud Engineer", "trust_score": 0.95, "mips": 17744, "availability": "Available", "phone": "+4915567881560", "assigned_node": 1, "env": "Cloud"},
     {"id": "w2", "name": "Maya Lin", "team_id": "team1", "mgr_id": "mgr1", "role": "DevOps Specialist", "trust_score": 0.89, "mips": 15548, "availability": "Available", "phone": "+4915567881560", "assigned_node": 4, "env": "Cloud"},
-    {"id": "w3", "name": "Jordan Hayes", "team_id": "team1", "mgr_id": "mgr1", "role": "Backend Reliability", "trust_score": 0.92, "mips": 14132, "availability": "Available", "phone": "+1 (555) 101-0003", "assigned_node": 1, "env": "Cloud"},
-    {"id": "w4", "name": "Chloe Bennett", "team_id": "team1", "mgr_id": "mgr1", "role": "Cloud Architect", "trust_score": 0.96, "mips": 18006, "availability": "On Leave", "phone": "+1 (555) 101-0004", "assigned_node": 4, "env": "Cloud"},
-    {"id": "w5", "name": "Liam Davies", "team_id": "team2", "mgr_id": "mgr2", "role": "Edge Hardware Tech", "trust_score": 0.88, "mips": 12255, "availability": "Available", "phone": "+1 (555) 202-0005", "assigned_node": 2, "env": "Edge"},
-    {"id": "w6", "name": "Sofia Rodriguez", "team_id": "team2", "mgr_id": "mgr2", "role": "Field Operations", "trust_score": 0.85, "mips": 11559, "availability": "Available", "phone": "+1 (555) 202-0006", "assigned_node": 3, "env": "Edge"},
-    {"id": "w7", "name": "Marcus Bell", "team_id": "team2", "mgr_id": "mgr2", "role": "Edge Computing Lead", "trust_score": 0.91, "mips": 14894, "availability": "Available", "phone": "+1 (555) 202-0007", "assigned_node": 2, "env": "Edge"},
-    {"id": "w8", "name": "Zoe Adams", "team_id": "team2", "mgr_id": "mgr2", "role": "Sensor Integration", "trust_score": 0.84, "mips": 10122, "availability": "Available", "phone": "+1 (555) 202-0008", "assigned_node": 3, "env": "Edge"},
-    {"id": "w9", "name": "Daniel Kim", "team_id": "team3", "mgr_id": "mgr3", "role": "Security Compliance", "trust_score": 0.94, "mips": 17097, "availability": "Available", "phone": "+1 (555) 303-0009", "assigned_node": 5, "env": "Hybrid"},
-    {"id": "w10", "name": "Priya Patel", "team_id": "team3", "mgr_id": "mgr3", "role": "Hybrid Infrastructure", "trust_score": 0.93, "mips": 16500, "availability": "Available", "phone": "+1 (555) 303-0010", "assigned_node": 5, "env": "Hybrid"},
-    {"id": "w11", "name": "Lucas Scott", "team_id": "team3", "mgr_id": "mgr3", "role": "Network Auditor", "trust_score": 0.87, "mips": 13543, "availability": "Available", "phone": "+1 (555) 303-0011", "assigned_node": 5, "env": "Hybrid"},
-    {"id": "w12", "name": "Grace Hopper Jr", "team_id": "team3", "mgr_id": "mgr3", "role": "Automation Analyst", "trust_score": 0.97, "mips": 19232, "availability": "Available", "phone": "+1 (555) 303-0012", "assigned_node": 5, "env": "Hybrid"},
+    {"id": "w3", "name": "Jordan Hayes", "team_id": "team1", "mgr_id": "mgr1", "role": "Backend Reliability", "trust_score": 0.92, "mips": 14132, "availability": "Available", "phone": "+4915567881560", "assigned_node": 1, "env": "Cloud"},
+    {"id": "w4", "name": "Chloe Bennett", "team_id": "team1", "mgr_id": "mgr1", "role": "Cloud Architect", "trust_score": 0.96, "mips": 18006, "availability": "On Leave", "phone": "+4915567881560", "assigned_node": 4, "env": "Cloud"},
+    {"id": "w5", "name": "Liam Davies", "team_id": "team2", "mgr_id": "mgr2", "role": "Edge Hardware Tech", "trust_score": 0.88, "mips": 12255, "availability": "Available", "phone": "+4915567881560", "assigned_node": 2, "env": "Edge"},
+    {"id": "w6", "name": "Sofia Rodriguez", "team_id": "team2", "mgr_id": "mgr2", "role": "Field Operations", "trust_score": 0.85, "mips": 11559, "availability": "Available", "phone": "+4915567881560", "assigned_node": 3, "env": "Edge"},
+    {"id": "w7", "name": "Marcus Bell", "team_id": "team2", "mgr_id": "mgr2", "role": "Edge Computing Lead", "trust_score": 0.91, "mips": 14894, "availability": "Available", "phone": "+4915567881560", "assigned_node": 2, "env": "Edge"},
+    {"id": "w8", "name": "Zoe Adams", "team_id": "team2", "mgr_id": "mgr2", "role": "Sensor Integration", "trust_score": 0.84, "mips": 10122, "availability": "Available", "phone": "+4915567881560", "assigned_node": 3, "env": "Edge"},
+    {"id": "w9", "name": "Daniel Kim", "team_id": "team3", "mgr_id": "mgr3", "role": "Security Compliance", "trust_score": 0.94, "mips": 17097, "availability": "Available", "phone": "+4915567881560", "assigned_node": 5, "env": "Hybrid"},
+    {"id": "w10", "name": "Priya Patel", "team_id": "team3", "mgr_id": "mgr3", "role": "Hybrid Infrastructure", "trust_score": 0.93, "mips": 16500, "availability": "Available", "phone": "+4915567881560", "assigned_node": 5, "env": "Hybrid"},
+    {"id": "w11", "name": "Lucas Scott", "team_id": "team3", "mgr_id": "mgr3", "role": "Network Auditor", "trust_score": 0.87, "mips": 13543, "availability": "Available", "phone": "+4915567881560", "assigned_node": 5, "env": "Hybrid"},
+    {"id": "w12", "name": "Grace Hopper Jr", "team_id": "team3", "mgr_id": "mgr3", "role": "Automation Analyst", "trust_score": 0.97, "mips": 19232, "availability": "Available", "phone": "+4915567881560", "assigned_node": 5, "env": "Hybrid"},
 ]
 
 
