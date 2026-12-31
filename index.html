@@ -18,6 +18,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Interactive Performance Graphics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -502,6 +504,33 @@
                 </div>
             </div>
 
+            <!-- Admin: Live Performance Graphics & Charts -->
+            <div class="bg-cardBg border border-indigo-500/30 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-cardBorder">
+                    <div>
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <span>📊</span> Enterprise Performance Analytics (Live Charts)
+                        </h3>
+                        <p class="text-xs text-slate-400">Visual comparison of all 3 teams' SLA, fill rate, completion rate, workforce availability, and worker trust scores.</p>
+                    </div>
+                    <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-950/80 text-cyan-300 border border-indigo-500/40 font-semibold">Auto-Syncing Charts</span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="bg-darkBg/75 border border-cardBorder rounded-xl p-3.5">
+                        <p class="text-xs font-bold text-cyan-300 mb-2">3 Teams KPI Comparison (%)</p>
+                        <div class="h-56"><canvas id="adminTeamsPerfChart"></canvas></div>
+                    </div>
+                    <div class="bg-darkBg/75 border border-cardBorder rounded-xl p-3.5">
+                        <p class="text-xs font-bold text-emerald-300 mb-2">Live Workforce Availability</p>
+                        <div class="h-56 flex items-center justify-center"><canvas id="adminAvailabilityChart"></canvas></div>
+                    </div>
+                    <div class="bg-darkBg/75 border border-cardBorder rounded-xl p-3.5">
+                        <p class="text-xs font-bold text-purple-300 mb-2">Worker Trust Score Leaderboard (%)</p>
+                        <div class="h-56"><canvas id="adminWorkerTrustChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Admin: People Availability (Available vs Not Available) & Mon-Fri Shift Assigner -->
             <div id="adminShiftAssignPanel"></div>
 
@@ -670,6 +699,29 @@
 
                     <div id="mgrWorkerRosterList" class="space-y-3">
                         <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Manager: Team Performance Graphics & Charts -->
+            <div class="bg-cardBg border border-cyan-500/30 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-cardBorder">
+                    <div>
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <span>📈</span> My Team Performance Analytics (Live Charts)
+                        </h3>
+                        <p class="text-xs text-slate-400">Visual breakdown of your team's worker trust scores, compute efficiency, and real-time availability.</p>
+                    </div>
+                    <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-600/40 font-semibold">Team Live Metrics</span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2 bg-darkBg/75 border border-cardBorder rounded-xl p-3.5">
+                        <p class="text-xs font-bold text-cyan-300 mb-2">Worker Trust Score (%) & Capacity Rating</p>
+                        <div class="h-56"><canvas id="mgrTeamPerfChart"></canvas></div>
+                    </div>
+                    <div class="bg-darkBg/75 border border-cardBorder rounded-xl p-3.5">
+                        <p class="text-xs font-bold text-emerald-300 mb-2">Team Availability Split</p>
+                        <div class="h-56 flex items-center justify-center"><canvas id="mgrAvailabilityChart"></canvas></div>
                     </div>
                 </div>
             </div>
@@ -843,6 +895,17 @@
                         <!-- Populated dynamically -->
                     </div>
                 </div>
+            </div>
+
+            <!-- Worker Personal Performance Graphic -->
+            <div class="bg-cardBg border border-emerald-500/30 rounded-2xl p-5 shadow-xl space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-cardBorder">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>📊</span> My Performance Graphic vs Team Average
+                    </h3>
+                    <span class="text-[11px] text-emerald-300 font-mono">Live Trust & Node Rating</span>
+                </div>
+                <div class="h-48"><canvas id="workerPersonalPerfChart"></canvas></div>
             </div>
 
             <!-- Worker SMS Notifications Stream -->
@@ -1518,6 +1581,7 @@
             });
 
             renderShiftAssignerPanel('adminShiftAssignPanel', state.workers, 'Admin (Enterprise Control)', 'admin');
+            renderAdminCharts();
 
             // Render Audit Logs
             const auditEl = document.getElementById('adminAuditLogList');
@@ -1725,6 +1789,7 @@
             });
 
             renderShiftAssignerPanel('mgrShiftAssignPanel', myWorkers, `Manager ${currentMgr.name} (${currentMgr.teamName})`, 'mgr');
+            renderManagerCharts(currentMgr, myWorkers);
         }
 
         // Manager Action: Update Own Availability
@@ -1989,6 +2054,178 @@
                     smsContainer.appendChild(row);
                 });
             }
+            renderWorkerChart(currentWorker);
+        }
+
+        // -------------------------------------------------------------
+        // INTERACTIVE PERFORMANCE CHARTS (CHART.JS · AURA DARK THEME)
+        // -------------------------------------------------------------
+        const sfCharts = {};
+
+        function mountChart(canvasId, config) {
+            if (typeof Chart === 'undefined') return;
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            if (sfCharts[canvasId]) {
+                sfCharts[canvasId].destroy();
+            }
+            sfCharts[canvasId] = new Chart(canvas.getContext('2d'), config);
+        }
+
+        function renderAdminCharts() {
+            const labels = state.managers.map(m => m.teamName.split('(')[0].trim());
+            const completion = state.managers.map(m => parseFloat(m.performance.completionRate) || 95);
+            const fillRate = state.managers.map(m => parseFloat(m.performance.fillRate) || 96);
+            const sla = state.managers.map(m => (parseFloat(m.performance.slaScore) || 9.5) * 10);
+
+            mountChart('adminTeamsPerfChart', {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Completion %', data: completion, backgroundColor: 'rgba(34, 211, 238, 0.8)', borderRadius: 6 },
+                        { label: 'Fill Rate %', data: fillRate, backgroundColor: 'rgba(16, 185, 129, 0.8)', borderRadius: 6 },
+                        { label: 'SLA (×10)', data: sla, backgroundColor: 'rgba(129, 140, 248, 0.85)', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+                    scales: {
+                        x: { ticks: { color: '#cbd5e1', font: { size: 10 } }, grid: { display: false } },
+                        y: { min: 70, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.12)' } }
+                    }
+                }
+            });
+
+            const availCount = state.workers.filter(w => w.availability === 'Available').length;
+            const partialCount = state.workers.filter(w => w.availability === 'Partial' || w.availability === 'Morning Only').length;
+            const unavailCount = state.workers.length - availCount - partialCount;
+
+            mountChart('adminAvailabilityChart', {
+                type: 'doughnut',
+                data: {
+                    labels: ['Available', 'Partial', 'On Leave / Unavailable'],
+                    datasets: [{
+                        data: [availCount, partialCount, unavailCount],
+                        backgroundColor: ['rgba(16, 185, 129, 0.88)', 'rgba(245, 158, 11, 0.88)', 'rgba(244, 63, 94, 0.88)'],
+                        borderColor: '#060913',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 } } }
+                }
+            });
+
+            const topWorkers = [...state.workers].sort((a, b) => b.trust - a.trust).slice(0, 7);
+            mountChart('adminWorkerTrustChart', {
+                type: 'bar',
+                data: {
+                    labels: topWorkers.map(w => w.name.split(' ')[0]),
+                    datasets: [{
+                        label: 'Trust %',
+                        data: topWorkers.map(w => Math.round(w.trust * 100)),
+                        backgroundColor: topWorkers.map((_, i) => i < 2 ? 'rgba(34, 211, 238, 0.85)' : 'rgba(139, 92, 246, 0.8)'),
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { min: 75, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.12)' } },
+                        y: { ticks: { color: '#e2e8f0', font: { size: 10 } }, grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderManagerCharts(currentMgr, myWorkers) {
+            if (!myWorkers || !myWorkers.length) return;
+            mountChart('mgrTeamPerfChart', {
+                type: 'bar',
+                data: {
+                    labels: myWorkers.map(w => w.name.split(' ')[0]),
+                    datasets: [
+                        { label: 'Trust Score (%)', data: myWorkers.map(w => Math.round(w.trust * 100)), backgroundColor: 'rgba(34, 211, 238, 0.85)', borderRadius: 6 },
+                        { label: 'Capacity Index (%)', data: myWorkers.map(w => Math.min(100, Math.round((w.mips || 15000) / 200))), backgroundColor: 'rgba(99, 102, 241, 0.85)', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+                    scales: {
+                        x: { ticks: { color: '#e2e8f0', font: { size: 11 } }, grid: { display: false } },
+                        y: { min: 50, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.12)' } }
+                    }
+                }
+            });
+
+            const avail = myWorkers.filter(w => w.availability === 'Available').length;
+            const notAvail = myWorkers.length - avail;
+            mountChart('mgrAvailabilityChart', {
+                type: 'doughnut',
+                data: {
+                    labels: ['Available', 'Not Available'],
+                    datasets: [{
+                        data: [avail, notAvail],
+                        backgroundColor: ['rgba(16, 185, 129, 0.9)', 'rgba(244, 63, 94, 0.88)'],
+                        borderColor: '#060913',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 }, boxWidth: 10 } } }
+                }
+            });
+        }
+
+        function renderWorkerChart(worker) {
+            if (!worker) return;
+            const teamWorkers = state.workers.filter(w => w.teamId === worker.teamId);
+            const avgTrust = teamWorkers.length
+                ? Math.round((teamWorkers.reduce((sum, w) => sum + w.trust, 0) / teamWorkers.length) * 100)
+                : 90;
+            const myTrust = Math.round(worker.trust * 100);
+            const myCap = Math.min(100, Math.round((worker.mips || 15000) / 200));
+
+            mountChart('workerPersonalPerfChart', {
+                type: 'bar',
+                data: {
+                    labels: ['My Trust Score', 'Team Avg Trust', 'My Capacity Index', 'SLA Target'],
+                    datasets: [{
+                        label: 'Score (%)',
+                        data: [myTrust, avgTrust, myCap, 95],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.88)',
+                            'rgba(34, 211, 238, 0.85)',
+                            'rgba(129, 140, 248, 0.85)',
+                            'rgba(245, 158, 11, 0.78)'
+                        ],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: '#e2e8f0', font: { size: 11 } }, grid: { display: false } },
+                        y: { min: 50, max: 100, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.12)' } }
+                    }
+                }
+            });
         }
 
         // Worker / Admin / Manager Action: Update Worker Availability (Syncs to DB & Dataset)
