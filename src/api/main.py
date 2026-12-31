@@ -99,7 +99,7 @@ def serve_icon(icon_name: str) -> FileResponse:
     return FileResponse(STATIC_DIR / "icons" / safe_name, media_type="image/png")
 
 
-ALLOWED_BACKDROPS = {"command", "cloudops", "aura", "aurora", "prism", "wave", "cosmic", "cyber", "workspace", "office"}
+ALLOWED_BACKDROPS = {"cosmic", "aura", "aurora", "prism", "wave", "cyber", "midnight", "galaxy", "mesh", "emerald"}
 
 
 @app.get("/bg-{name}.jpg")
