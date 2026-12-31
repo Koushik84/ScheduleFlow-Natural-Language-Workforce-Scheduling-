@@ -180,5 +180,5 @@ class SupabaseBufferClient:
 
             self.last_flush_ts = time.time()
             return {"status": "synced", "flushed_rows": flushed_rows}
-        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as exc:
+        except (urllib.error.URLError, OSError) as exc:
             return {"status": "buffered_retry", "error": str(exc), "queued_tables": len(self._upserts)}

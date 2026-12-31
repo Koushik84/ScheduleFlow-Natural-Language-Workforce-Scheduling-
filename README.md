@@ -1,8 +1,23 @@
 # ScheduleFlow: Natural-Language & Voice Workforce Scheduling System
 
-ScheduleFlow is an intelligent workforce and task scheduling system that translates natural-language operational requirements (via text chat or voice) into formal mathematical constraints, executes a deterministic constraint solver (**Google OR-Tools CP-SAT**), and presents optimal, violation-free timetables on an interactive visual grid.
+[![Live App](https://img.shields.io/badge/Live%20App-scheduleflow--app.onrender.com-06b6d4?style=for-the-badge)](https://scheduleflow-app.onrender.com)
+[![Solver](https://img.shields.io/badge/Solver-Google%20OR--Tools%20CP--SAT-6366f1?style=for-the-badge)](https://developers.google.com/optimization)
+[![Voice AI](https://img.shields.io/badge/Voice%20AI-Deepgram%20Nova--3%20%2B%20Aura-10b981?style=for-the-badge)](https://deepgram.com)
 
-When conflicting constraints make a schedule mathematically impossible, ScheduleFlow computes a **Minimal Unsatisfiable Core (MUC)** and clearly explains the conflict to the user instead of hallucinating an infeasible schedule.
+> **Live Web & Mobile PWA App:** https://scheduleflow-app.onrender.com *(Installable on Android, iOS, Windows & macOS via Browser → Install App / Add to Home Screen)*
+
+ScheduleFlow is an end-to-end **Aura Glassmorphism 2.0** multimodal (Text + Spherical Voice AI + Live Phone IVR) workforce and workflow scheduling platform. It translates natural-language operational requests into formal mathematical constraints, runs a deterministic constraint solver (**Google OR-Tools CP-SAT**), visualizes team/worker KPIs via live **Chart.js** graphics, syncs changes to **Supabase PostgreSQL** via a write-behind coalescing buffer, and notifies workers via **Twilio SMS & Conversational AI Phone Calls**.
+
+When conflicting constraints make a schedule mathematically impossible, ScheduleFlow computes a **Minimal Unsatisfiable Core (MUC)** and clearly explains the conflict instead of hallucinating an infeasible schedule.
+
+### Demo Login Credentials (All 3 Portals Secured)
+| Portal | Username | Password | Scope |
+| :--- | :--- | :--- | :--- |
+| **Admin Portal** | `admin.ops` | `Admin@123` | All 3 Teams, Manager Leaves, Enterprise Analytics & Audit |
+| **Manager Portal (Team Alpha)** | `sarah.alpha` | `Alpha@123` | Cloud Ops Team (Nodes 1 & 4) |
+| **Manager Portal (Team Beta)** | `david.beta` | `Beta@123` | Edge Systems Team (Nodes 2 & 3) |
+| **Manager Portal (Team Gamma)** | `elena.gamma` | `Gamma@123` | Hybrid & Security Team (Node 5) |
+| **Worker Portal (All 12 Workers)** | `<first.last>` (e.g. `maya.lin`, `alex.morgan`) | `Worker@123` | Personal Shifts, Leave Requests, Availability & Isolated AI |
 
 ---
 
@@ -276,43 +291,88 @@ ScheduleFlow persists all worker removals, additions, availability updates, leav
 
 ```text
 Deeplearning Project/
-├── index.html                               # 3-Tier RBAC UI + Text/Voice Agent + Supabase Sync
-├── supabase_schema.sql                      # Free Supabase (PostgreSQL) tables & RLS policies
+├── index.html                               # Aura Glassmorphism 2.0 Web & Mobile PWA UI (3-Tier RBAC + Charts + AI Sphere)
+├── requirements.txt                         # Python dependencies (FastAPI, Uvicorn, OR-Tools, Gemini, Pytest)
+├── render.yaml                              # 1-click Render.com cloud blueprint deployment config
+├── Procfile                                 # Production ASGI start command
+├── .env.example                             # Environment variable template (Supabase, Gemini, Deepgram, Twilio)
+├── supabase_schema.sql                      # Supabase PostgreSQL schema, RLS policies & atomic increment_metric RPC
 ├── sync_dataset_supabase.py                 # Bidirectional CSV <-> Supabase sync CLI
-├── ARCHITECTURE.md                          # Comprehensive system architecture documentation
-├── README.md                                # Project overview, setup, and pipeline guide
-├── final_unified_architecture.jpg           # High-resolution multimodal architecture infographic
+├── src/
+│   ├── api/main.py                          # FastAPI server (PWA, /api/solve, /api/agent, /api/voice/*, /api/dispatch/*)
+│   ├── voice/deepgram_engine.py             # Deepgram Nova-3 STT & Deepgram Aura neural TTS engine
+│   ├── dispatch/notifier.py                 # Twilio live SMS & Conversational AI IVR phone call dispatcher
+│   ├── parser/
+│   │   ├── shield.py                        # Anti-Confusion & prompt-injection adversarial guardrail
+│   │   └── llm_parser.py                    # Gemini 2.5 Flash Thinking structured constraint extractor
+│   ├── solver/cpsat_solver.py               # Google OR-Tools CP-SAT optimizer & MUC infeasibility analyzer
+│   └── usir/
+│       ├── models.py                        # Dataset-agnostic USIR Pydantic data contracts
+│       └── adapter.py                       # CSV/Roster USIR adapter + Write-Behind Supabase buffer
+├── static/
+│   ├── manifest.json                        # PWA Web App Manifest
+│   ├── sw.js                                # PWA Service Worker (v4, bypasses cross-origin CDNs)
+│   ├── bg-aura.jpg                          # Studio 3D liquid glass Aura backdrop
+│   ├── bg-aurora.jpg                        # Studio 3D neon Aurora backdrop
+│   └── icons/                               # PWA app icons (192x192, 512x512)
+├── tests/test_scheduleflow.py               # End-to-end automated pytest suite (7/7 passing)
+├── ARCHITECTURE.md                          # Comprehensive 5-tier system architecture documentation
+├── README.md                                # Project overview, live URL, setup, and API guide
+├── final_unified_architecture.jpg           # High-resolution multimodal architecture diagram
 ├── Final_unified_architecture.png           # PNG architecture diagram
-├── Dynamic_Workflow_Scheduling_Dataset.csv  # Workflow & scheduling benchmark dataset
+├── Dynamic_Workflow_Scheduling_Dataset.csv  # Workflow & scheduling benchmark dataset (2,000 tasks)
 └── _ScheduleFlow—Natural-Language Workforce Scheduling .pdf # Official project requirements
 ```
 
 ---
 
-## 9. Getting Started
+## 9. Getting Started & Cloud Deployment
 
 ### Prerequisites
 * Python 3.10+
-* Google OR-Tools (`pip install ortools`)
-* Pydantic (`pip install pydantic`)
-* Web Browser (Chrome, Edge, Firefox) to run `index.html`
+* Install dependencies:
+  ```bash
+  pip install -r requirements.txt
+  ```
 
-### Launching the 3-Tier Portal
-Double-click [index.html](file:///c:/Users/Koushik%20Raj%20Singh/Desktop/Deeplearning%20Project/index.html) in your file explorer, or start a local server:
-```bash
-python -m http.server 8080
-# Open http://localhost:8080 in your browser
+### Configure Environment (`.env`)
+Copy `.env.example` to `.env` and fill in your API keys (`.env` is gitignored):
+```env
+SUPABASE_URL=https://tshkisxwleejszjrhrsj.supabase.co
+SUPABASE_KEY=your_supabase_key
+GEMINI_API_KEY=your_gemini_api_key
+DEEPGRAM_API_KEY=your_deepgram_api_key
+TWILIO_ACCOUNT_SID=your_twilio_sid
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_FROM_NUMBER=+49...
+TWILIO_VOICE_URL=https://scheduleflow-app.onrender.com/api/dispatch/twiml
 ```
+
+### Run Locally
+```bash
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+# Open http://127.0.0.1:8000
+```
+
+### Run Automated Test Suite
+```bash
+python -m pytest -q tests/test_scheduleflow.py
+```
+
+### Deploy Live to Cloud (Render.com)
+1. Push repository to GitHub (includes `render.yaml` & `Procfile`).
+2. Open [Render Blueprints](https://dashboard.render.com/blueprints) → **New Blueprint Instance** → connect this repo.
+3. Add environment variables from `.env` + set `TWILIO_VOICE_URL=https://<your-app>.onrender.com/api/dispatch/twiml` for live conversational AI phone calls.
 
 ---
 
-## 10. Suggested Development Milestones
+## 10. Key Implemented Capabilities
 
-1. **Milestone 1**: Synthetic shifts, worker data generator, and baseline OR-Tools CP-SAT formulation.
-2. **Milestone 2**: LLM structured constraint extractor with Pydantic validation (zero hallucinations).
-3. **Milestone 3**: Minimal Unsatisfiable Core (MUC) analyzer and natural language conflict generator.
-4. **Milestone 4**: Interactive schedule grid, visual diff editor, and voice agent integration (WebRTC + VAD + TTS).
-5. **Milestone 5**: Evaluation benchmarks (fairness score, hard violation rate, solve latency).
+- **Aura Glassmorphism 2.0 Web & Mobile PWA**: Translucent VisionOS frosted cards, 2 studio 3D wallpapers (`🎨 Aura` / `🎨 Aurora`), and native floating mobile bottom dock with central AI Sphere FAB.
+- **Translucent Spherical AI Voice Assistant**: Powered by **Deepgram Nova-3 STT** (auto-silence hands-free detection) + **Deepgram Aura TTS** (automatic speaking, zero manual Play button), warm time-of-day greetings with role-aware clickable option menus, and automatic voice shutdown on `"thank you"` / `"goodbye"`.
+- **Available vs Not Available Board & Mon–Fri Shift Assigner**: Admin & Manager see who is available vs unavailable, assign any Mon–Fri shift & custom time via UI or Voice/Text AI, and immediately trigger live SMS or Conversational AI IVR calls.
+- **Closed-Loop Conversational AI Phone Calls**: Twilio `Polly.Joanna` voice speaks exact shift details and accepts spoken responses (*"Yes I accept"* / *"No, sick leave"*) or keypad `1` / `2` via `/api/dispatch/ivr-input`, updating Supabase live.
+- **Live Performance Graphics (Chart.js)**: Interactive team KPI comparisons, live workforce availability doughnuts, worker trust leaderboards, and personal performance charts across all 3 portals.
 
 ---
 
