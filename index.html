@@ -56,8 +56,8 @@
             background-color: var(--aura-bg);
             color: #f1f5f9;
             background-image:
-                linear-gradient(180deg, rgba(6, 9, 19, 0.34) 0%, rgba(6, 9, 19, 0.50) 55%, rgba(6, 9, 19, 0.72) 100%),
-                url('/bg-cosmic.jpg');
+                linear-gradient(180deg, rgba(6, 9, 19, 0.50) 0%, rgba(6, 9, 19, 0.66) 55%, rgba(6, 9, 19, 0.82) 100%),
+                url('/bg-workspace.jpg');
             background-size: cover;
             background-position: center center;
             background-repeat: no-repeat;
@@ -227,12 +227,14 @@
         <!-- Global Actions & Notification Bell -->
         <div class="flex items-center gap-2 sm:gap-3">
             <!-- 3D Wallpaper Theme Selector -->
-            <select id="headerWallpaperSelect" onchange="applyBackdropTheme(this.value)" title="Choose 3D Wallpaper" class="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-white/15 text-[11px] font-semibold text-cyan-200 hover:border-cyan-400 focus:outline-none cursor-pointer">
+            <select id="headerWallpaperSelect" onchange="applyBackdropTheme(this.value)" title="Choose Wallpaper" class="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-white/15 text-[11px] font-semibold text-cyan-200 hover:border-cyan-400 focus:outline-none cursor-pointer">
+                <option value="workspace">🏢 Modern Workspace</option>
+                <option value="office">💻 Tech Team Office</option>
+                <option value="cosmic">🔮 Cosmic Nebula 3D</option>
                 <option value="aura">🎨 Liquid Glass 3D</option>
                 <option value="aurora">🌌 Neon Aurora 3D</option>
                 <option value="prism">💎 Cyber Prism 3D</option>
                 <option value="wave">🌊 Obsidian Wave 3D</option>
-                <option value="cosmic">🔮 Cosmic Nebula 3D</option>
                 <option value="cyber">⚡ Neon Cyber 3D</option>
             </select>
 
@@ -2874,18 +2876,24 @@
         }
 
         const WALLPAPER_THEMES = [
+            { key: 'workspace', label: '🏢 Workspace', url: '/bg-workspace.jpg' },
+            { key: 'office', label: '💻 Tech Office', url: '/bg-office.jpg' },
+            { key: 'cosmic', label: '🔮 Cosmic 3D', url: '/bg-cosmic.jpg' },
             { key: 'aura', label: '🎨 Liquid 3D', url: '/bg-aura.jpg' },
             { key: 'aurora', label: '🌌 Aurora 3D', url: '/bg-aurora.jpg' },
             { key: 'prism', label: '💎 Prism 3D', url: '/bg-prism.jpg' },
             { key: 'wave', label: '🌊 Wave 3D', url: '/bg-wave.jpg' },
-            { key: 'cosmic', label: '🔮 Cosmic 3D', url: '/bg-cosmic.jpg' },
             { key: 'cyber', label: '⚡ Cyber 3D', url: '/bg-cyber.jpg' }
         ];
 
         function applyBackdropTheme(themeKey) {
-            const theme = WALLPAPER_THEMES.find(t => t.key === themeKey) || WALLPAPER_THEMES[4];
-            document.body.style.backgroundImage = `linear-gradient(180deg, rgba(6, 9, 19, 0.34) 0%, rgba(6, 9, 19, 0.50) 55%, rgba(6, 9, 19, 0.72) 100%), url('${theme.url}')`;
-            localStorage.setItem('sf_bg_theme_v2', theme.key);
+            const theme = WALLPAPER_THEMES.find(t => t.key === themeKey) || WALLPAPER_THEMES[0];
+            const isPhoto = theme.key === 'workspace' || theme.key === 'office';
+            const overlay = isPhoto
+                ? 'linear-gradient(180deg, rgba(6, 9, 19, 0.50) 0%, rgba(6, 9, 19, 0.66) 55%, rgba(6, 9, 19, 0.82) 100%)'
+                : 'linear-gradient(180deg, rgba(6, 9, 19, 0.34) 0%, rgba(6, 9, 19, 0.50) 55%, rgba(6, 9, 19, 0.72) 100%)';
+            document.body.style.backgroundImage = `${overlay}, url('${theme.url}')`;
+            localStorage.setItem('sf_bg_theme_v3', theme.key);
             const btn = document.getElementById('btnBackdropTheme');
             if (btn) btn.textContent = theme.label;
             const sel = document.getElementById('headerWallpaperSelect');
@@ -2893,14 +2901,14 @@
         }
 
         function toggleBackdropTheme() {
-            const current = localStorage.getItem('sf_bg_theme_v2') || 'cosmic';
+            const current = localStorage.getItem('sf_bg_theme_v3') || 'workspace';
             const idx = WALLPAPER_THEMES.findIndex(t => t.key === current);
             const next = WALLPAPER_THEMES[(idx + 1) % WALLPAPER_THEMES.length];
             applyBackdropTheme(next.key);
         }
 
         (function initBackdropTheme() {
-            const saved = localStorage.getItem('sf_bg_theme_v2') || 'cosmic';
+            const saved = localStorage.getItem('sf_bg_theme_v3') || 'workspace';
             applyBackdropTheme(saved);
         })();
 
