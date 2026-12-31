@@ -99,16 +99,14 @@ def serve_icon(icon_name: str) -> FileResponse:
     return FileResponse(STATIC_DIR / "icons" / safe_name, media_type="image/png")
 
 
-@app.get("/bg-aura.jpg")
-def serve_aura_backdrop() -> FileResponse:
-    """Serve studio 3D liquid glass Aura backdrop."""
-    return FileResponse(STATIC_DIR / "bg-aura.jpg", media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+ALLOWED_BACKDROPS = {"aura", "aurora", "prism", "wave", "cosmic", "cyber"}
 
 
-@app.get("/bg-aurora.jpg")
-def serve_aurora_backdrop() -> FileResponse:
-    """Serve studio 3D neon Aurora backdrop."""
-    return FileResponse(STATIC_DIR / "bg-aurora.jpg", media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+@app.get("/bg-{name}.jpg")
+def serve_aura_backdrop(name: str) -> FileResponse:
+    """Serve any of the 6 studio 3D Aura wallpapers."""
+    safe = name if name in ALLOWED_BACKDROPS else "aura"
+    return FileResponse(STATIC_DIR / f"bg-{safe}.jpg", media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/health")
