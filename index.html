@@ -56,8 +56,8 @@
             background-color: var(--aura-bg);
             color: #f1f5f9;
             background-image:
-                linear-gradient(180deg, rgba(6, 9, 19, 0.38) 0%, rgba(6, 9, 19, 0.54) 55%, rgba(6, 9, 19, 0.72) 100%),
-                url('/bg-aura.jpg');
+                linear-gradient(180deg, rgba(6, 9, 19, 0.34) 0%, rgba(6, 9, 19, 0.50) 55%, rgba(6, 9, 19, 0.72) 100%),
+                url('/bg-cosmic.jpg');
             background-size: cover;
             background-position: center center;
             background-repeat: no-repeat;
@@ -2883,9 +2883,9 @@
         ];
 
         function applyBackdropTheme(themeKey) {
-            const theme = WALLPAPER_THEMES.find(t => t.key === themeKey) || WALLPAPER_THEMES[0];
+            const theme = WALLPAPER_THEMES.find(t => t.key === themeKey) || WALLPAPER_THEMES[4];
             document.body.style.backgroundImage = `linear-gradient(180deg, rgba(6, 9, 19, 0.34) 0%, rgba(6, 9, 19, 0.50) 55%, rgba(6, 9, 19, 0.72) 100%), url('${theme.url}')`;
-            localStorage.setItem('sf_bg_theme', theme.key);
+            localStorage.setItem('sf_bg_theme_v2', theme.key);
             const btn = document.getElementById('btnBackdropTheme');
             if (btn) btn.textContent = theme.label;
             const sel = document.getElementById('headerWallpaperSelect');
@@ -2893,14 +2893,14 @@
         }
 
         function toggleBackdropTheme() {
-            const current = localStorage.getItem('sf_bg_theme') || 'aura';
+            const current = localStorage.getItem('sf_bg_theme_v2') || 'cosmic';
             const idx = WALLPAPER_THEMES.findIndex(t => t.key === current);
             const next = WALLPAPER_THEMES[(idx + 1) % WALLPAPER_THEMES.length];
             applyBackdropTheme(next.key);
         }
 
         (function initBackdropTheme() {
-            const saved = localStorage.getItem('sf_bg_theme') || 'aura';
+            const saved = localStorage.getItem('sf_bg_theme_v2') || 'cosmic';
             applyBackdropTheme(saved);
         })();
 
